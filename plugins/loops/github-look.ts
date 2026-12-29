@@ -45,7 +45,7 @@ export async function lookAtGitHub(desk: Desk, asked: LookAtGitHub, ctx: Own): P
 	};
 	return asked.number === undefined
 		? { repository, open: await openOnes(ask, repository, asked.skip), one: null }
-		: { repository, open: null, one: await oneOf(ask, repository, asked.number) };
+		: { repository, open: null, one: await oneOf(ask, repository, asked.number, asked) };
 }
 
 /** GitHub's words on what went wrong name no text of anybody. Those on a pause have their point too far up to keep. */

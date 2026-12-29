@@ -24,6 +24,8 @@
 
 ### Changed
 
+- A chat in the factory's project makes no ticket and no issue out of an idea that nobody ordered: it gives you its line
+  for the pinned issue "Later", which you put there as a comment if you want to keep it.
 - A look no longer asks GitHub whether the default branch is protected, which hardly ever changes: the check of the
   repository asks that. So looks take less of what GitHub allows in an hour. A protection that somebody takes away is
   told up to a day later than before.
