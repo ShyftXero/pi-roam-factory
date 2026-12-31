@@ -10,8 +10,6 @@ const MINUTE = 60;
 const USUAL = 15 * MINUTE;
 /** The longest real work so far took 28 minutes, and a busy machine needs longer. */
 const MOST = 45 * MINUTE;
-/** A single pause up to here isn't waiting: GitHub needs a moment after a push. */
-const SHORT_PAUSE = MINUTE;
 
 const DONT_WAIT =
 	"This command was not run: it waits for GitHub. Don't wait for the checks there: the factory does, and what turns red " +
@@ -56,73 +54,34 @@ export function endedBy(limit: number): string {
 		: `That was a limit of ${limit} seconds. For work that needs longer give the call a \`timeout\` of up to ${MOST} seconds.`;
 }
 
-const GH = String.raw`(?<![\w./-])gh(?![\w-])|api\.github\.com`;
-const ASKS_GITHUB = new RegExp(GH);
-const WATCHES = [
-	new RegExp(String.raw`(?:${GH})[^\n;|&]*\s["']?--watch\b`),
-	new RegExp(String.raw`(?:${GH})\s+run\s+watch\b`),
-	new RegExp(String.raw`(?<![\w-])watch\s[^\n;|&]*(?:${GH})`),
-];
-const PAUSES = /(?<![\w.-])sleep\s+["']?[\d$]/;
-/**
- * Whether `command` asks GitHub again and again until something is there, or sleeps before it asks. A script of its own
- * that does so goes through: its time limit ends that.
- */
-export function waitsForGitHub(command: string): boolean {
-	const text = withoutTexts(command.replace(/\\\n/g, " "));
-	if (!ASKS_GITHUB.test(text)) return false;
-	if (WATCHES.some((watches) => watches.test(text)) || loopsOf(text).some(isAWait)) return true;
-	return sumOf(pausesBeforeGitHub(text)) > SHORT_PAUSE;
-}
-
 /** What is only written somewhere or looked for, and not run. */
-function withoutTexts(command: string): string {
-	return command
-		.replace(/(?<![\w-])(?:cat|tee)\b[^\n|]*<<-?\s*(["']?)(\w+)\1[^\n|]*\n[\s\S]*?\n\s*\2(?!\w)/g, "")
-		.replace(/(?<![\w-])(?:echo|printf|grep|rg)\s(?:'[^']*'|"[^"$`]*"|[^\n;|&"'$`])*/g, " ");
+const WRITTEN = [
+	/(?<![\w-])(?:cat|tee)\b[^\n|]*<<-?\s*(["']?)(\w+)\1[^\n|]*\n[\s\S]*?\n\s*\2(?!\w)/g,
+	/(?<![\w-])(?:echo|printf|grep|rg)\s(?:'[^']*'|"[^"$`]*"|[^\n;|&"'$`])*/g,
+];
+const GITHUB = /(?<![\w./-])gh(?![\w-])|api\.github\.com/;
+/** gh's own watching, a loop with a pause, or a pause of 100 seconds and more before the question: each in its parts. */
+const WAITS = [
+	[new RegExp(String.raw`(?:${GITHUB.source})[^\n;|&]*\s["']?--watch\b`)],
+	[new RegExp(String.raw`(?:${GITHUB.source})\s+run\s+watch\b`)],
+	[new RegExp(String.raw`(?<![\w-])watch\s[^\n;|&]*(?:${GITHUB.source})`)],
+	[/\b(?:while|until|for)\b/, /\bsleep\s+["']?[\d$]/, /\bdone\b/],
+	[/\bsleep\s+["']?(?:\d{3,}s?|(?:[2-9]|\d\d+)m|\d+h)\b/, GITHUB],
+];
+
+/** Whether `command` waits for GitHub. A script of its own that does so goes through: its time limit ends that. */
+export function waitsForGitHub(command: string): boolean {
+	const text = WRITTEN.reduce((left, written) => left.replace(written, " "), command.replace(/\\\n/g, " "));
+	return GITHUB.test(text) && WAITS.some((parts) => inTurn(text, parts));
 }
 
-/** What may stand between a pause and the question it is for. Anything else is work, and the pause is that work's. */
-const IN_BETWEEN = /^(?:(?:git\s+(?:fetch|pull|status|log)|date|cd|echo|true|sleep|:)(?![\w-])|(?:\w+=)?[$\d]*$)/;
-const ASKS_FIRST = new RegExp(
-	String.raw`^(?:\w+=\S*\s+|timeout\s+(?:-\S+\s+)*\S+\s+)*(?:${GH})|^curl\s.*api\.github\.com`,
-);
-
-/** The seconds of each pause that ends in a question to GitHub. */
-function pausesBeforeGitHub(text: string): readonly number[] {
-	const commands = text.split(/[;&|\n(){}'"]+/).map((each) => each.trim());
-	return commands.flatMap((each, at) => {
-		const pause = /^sleep\s+(\d+)([smh]?)$/.exec(each);
-		const next = commands.slice(at + 1).find((later) => !IN_BETWEEN.test(later));
-		return pause !== null && next !== undefined && ASKS_FIRST.test(next) ? [secondsOf(pause)] : [];
+function inTurn(text: string, parts: readonly RegExp[]): boolean {
+	let from = 0;
+	return parts.every((part) => {
+		const at = text.slice(from).search(part);
+		from += at;
+		return at >= 0;
 	});
-}
-
-type Loop = { readonly head: string; readonly body: string };
-
-/** Going through what GitHub answered is no waiting; asking until it answers something else is. */
-function isAWait({ head, body }: Loop): boolean {
-	const asks = ASKS_GITHUB.test(head) || ASKS_GITHUB.test(body);
-	const isUntil = /^(?:while|until)/.test(head) && !/^while\s+(?:IFS=\S*\s+)?read\b/.test(head);
-	return asks && (PAUSES.test(head) || PAUSES.test(body) || (isUntil && ASKS_GITHUB.test(head)));
-}
-
-/** Each loop of a shell command, with those inside it. */
-function loopsOf(text: string): readonly Loop[] {
-	const loops: Loop[] = [];
-	const open: { readonly from: number; body?: number }[] = [];
-	for (const { 0: word, index } of text.matchAll(/(?<![\w./$-])(while|until|for|do|done)(?![\w./=-])/g)) {
-		const last = open.at(-1);
-		if (word === "do" && last !== undefined) last.body ??= index;
-		else if (word === "done") loops.push(...endOf(text, open.pop(), index));
-		else if (word !== "do") open.push({ from: index });
-	}
-	return loops;
-}
-
-function endOf(text: string, loop: { readonly from: number; readonly body?: number } | undefined, end: number): Loop[] {
-	if (loop?.body === undefined) return [];
-	return [{ head: text.slice(loop.from, loop.body), body: text.slice(loop.body, end) }];
 }
 
 const UNITS: Readonly<Record<string, number>> = { m: MINUTE, h: 60 * MINUTE };
