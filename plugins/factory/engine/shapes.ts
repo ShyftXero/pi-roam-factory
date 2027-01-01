@@ -198,6 +198,8 @@ export type Unsent = {
 export type Settings = {
 	readonly merge: "ask" | "by-itself";
 	readonly label: string;
+	/** Labels that hold an issue: while it carries one, no agent begins it, as if another piece blocked it. */
+	readonly heldLabels: readonly string[];
 	readonly tries: number;
 	/** Whether the pictures of a review go onto its pull request; `null`: nobody chose, so only in a private repository. */
 	readonly picturesOnGitHub: boolean | null;

@@ -88,7 +88,14 @@ export const FactoriesWithoutCheck = evolveTable(FactoriesWithCheck, (t) => t.dr
 export const FactoriesByRoom = evolveTable(FactoriesWithoutCheck, (t) => t.drop("agents"));
 
 /** Version 7: whether it was given its loop "Look back". */
-export const Factories = evolveTable(FactoriesByRoom, (t) => t.add("gaveLookBack", bool({ default: false })));
+export const FactoriesWithLookBack = evolveTable(FactoriesByRoom, (t) =>
+	t.add("gaveLookBack", bool({ default: false })),
+);
+
+/** Version 8: the labels that hold an issue back; an old row without any falls back to the shipped default. */
+export const Factories = evolveTable(FactoriesWithLookBack, (t) =>
+	t.add("heldLabels", opt(json(Texts, { version: 1 }))),
+);
 
 /** A factory's row. */
 export type FactoryLine = RowOf<ColumnsOf<typeof Factories>>;

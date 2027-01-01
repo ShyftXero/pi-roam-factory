@@ -143,7 +143,7 @@ export async function changed(parts: Parts, tx: Tx, row: FactoryLine, set: Parti
 	// Something may be right now that wasn't: look at once, and tell what still isn't.
 	const isNewStart = set.model !== undefined || set.location !== undefined;
 	if (isNewStart) goOn(parts, tx, factory);
-	if (isNewStart || set.label !== undefined) await checkAll(parts, tx, factory);
+	if (isNewStart || set.label !== undefined || set.heldLabels !== undefined) await checkAll(parts, tx, factory);
 	// The merge rule says what may go on.
 	if (set.merge !== undefined) await lookAll(parts, tx, factory);
 	return settingsOf({ ...row, ...set });
