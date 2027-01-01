@@ -26,8 +26,8 @@ export async function look(run: RunProgram, given: TickInput): Promise<Seen> {
 	if (!repository.mayWrite)
 		throw new Trouble(`@${viewer} may only read ${name}. The factory needs an account that may write there.`);
 
-	const people = new People(run, name);
-	const { label } = given.settings;
+	const { label, issueApps } = given.settings;
+	const people = new People(run, name, issueApps);
 	const pulls = await readOpenPulls(run, repository, label, people);
 	const issues = await readLabelledIssues(run, repository, label, people);
 	const isCode = given.loop === "code";

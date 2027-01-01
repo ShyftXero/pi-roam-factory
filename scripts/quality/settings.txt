@@ -61,6 +61,7 @@ factory: page | Steps > Shipping > Longest time
 factory: page | Steps > Shipping > Instruction
 factory: page | Skills > Add a set
 factory: page | General > Label
+factory: page | General > Apps whose issues count
 factory: page | General > Delete sessions after
 factory: page | General > Chats here hand their work to Factory
 factory: page | General > Private words

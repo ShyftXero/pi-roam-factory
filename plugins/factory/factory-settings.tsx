@@ -39,6 +39,7 @@ export const SETTINGS_READ = [
 	"steps",
 	"fallbacks",
 	"skillSets",
+	"issueApps",
 ] as const;
 
 /** While they load. */
@@ -52,7 +53,7 @@ export function FactorySettings({
 }: ThingSettingsProps<typeof FactoryKind, typeof SETTINGS_READ>) {
 	const { t } = useMessages(messages);
 	const links = useLinks();
-	const { settings, loops, repositories, catalog, steps, fallbacks, skillSets } = held.data;
+	const { settings, loops, repositories, catalog, steps, fallbacks, skillSets, issueApps } = held.data;
 	const loaded = useLoopsAt(workspace);
 	const there = loaded ?? NO_LOOPS;
 	const own = { ...there, loops: there.loops.filter(({ loop }) => !isLookBackOfAnother(loop, thing)) };
@@ -68,7 +69,7 @@ export function FactorySettings({
 			<MergeRule may={may} repositories={repositories} rule={settings.merge} />
 			<StepList loops={loops} may={may} steps={steps} tries={settings.tries} workspace={workspace} />
 			<SkillSets may={may} sets={skillSets} />
-			<GeneralRows may={may} settings={settings} workspace={workspace} />
+			<GeneralRows issueApps={issueApps} may={may} settings={settings} workspace={workspace} />
 			{may === undefined || loaded === undefined ? null : (
 				<AsFiles may={may} now={now} own={own} workspace={workspace} />
 			)}

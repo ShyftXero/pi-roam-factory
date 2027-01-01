@@ -62,6 +62,7 @@ export const SETTINGS: Settings = {
 	picturesOnGitHub: true,
 	keepDays: 3,
 	privateWords: [],
+	issueApps: [],
 };
 
 /** `.factory/look-twice` on the default branch of a played GitHub, whose newest commit is `at`. */

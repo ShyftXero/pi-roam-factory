@@ -8,6 +8,7 @@ import { lengthInWords } from "../shared/when.ts";
 import type { MayConfigure } from "./access.ts";
 import type { Settings } from "./contract.ts";
 import { HandOverRow } from "./hand-over-row.tsx";
+import { IssueAppsRow } from "./issue-apps-row.tsx";
 import { messages } from "./messages.ts";
 import { PrivateWordsRow } from "./private-words.tsx";
 
@@ -21,13 +22,19 @@ type Props = {
 	readonly may: MayConfigure | undefined;
 };
 
-export function GeneralRows({ settings, may, workspace }: Props & { readonly workspace: WorkspaceId }) {
+export function GeneralRows({
+	settings,
+	may,
+	workspace,
+	issueApps,
+}: Props & { readonly workspace: WorkspaceId; readonly issueApps: readonly string[] }) {
 	const { t } = useMessages(messages);
 	return (
 		<section aria-label={t("general")} data-factory-general="">
 			<RowHeading>{t("general")}</RowHeading>
 			<RowList>
 				<LabelRow may={may} settings={settings} />
+				<IssueAppsRow apps={issueApps} may={may} />
 				<KeepRow may={may} settings={settings} />
 				<HandOverRow line={t("chatsHandOverLine")} may={may} on={settings.chatsHandOver} workspace={workspace} />
 				<PrivateWordsRow may={may} words={settings.privateWords} />

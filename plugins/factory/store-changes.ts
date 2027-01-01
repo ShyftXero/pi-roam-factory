@@ -47,7 +47,9 @@ async function change<T>(
 }
 
 /** The making of a factory, its end, and its settings. */
-export function factoryChanges(parts: Parts): Pick<Members, "make" | "forget" | "change" | "placed" | "places"> {
+export function factoryChanges(
+	parts: Parts,
+): Pick<Members, "make" | "forget" | "change" | "setIssueApps" | "placed" | "places"> {
 	const { rows, tx } = parts;
 	return {
 		make: (given, ctx) => tx((own) => made(parts, own, given), ctx),
@@ -55,6 +57,19 @@ export function factoryChanges(parts: Parts): Pick<Members, "make" | "forget" | 
 		// The location comes placed on its machine, never as it was typed.
 		change: ({ factory, change: { location: _typed, ...rest }, moved }, ctx) =>
 			change(parts, factory, (own, row) => changed(parts, own, row, { ...rest, ...moved }), ctx),
+		setIssueApps: ({ factory, apps }, ctx) =>
+			change(
+				parts,
+				factory,
+				async (own) => {
+					const names = new Set(apps.map((name) => name.toLowerCase()));
+					own.put(rows.issueApps, { factory, apps: [...names].sort((a, b) => a.localeCompare(b)) });
+					// What waited for a yes may go on, and the other way round.
+					await lookAll(parts, own, factory);
+					return null;
+				},
+				ctx,
+			),
 		places: (_none, ctx) =>
 			tx(
 				async (own) => (await rows.everyFactory(own)).map(({ factory, workspace }) => ({ factory, workspace })),
@@ -105,6 +120,7 @@ async function forgotten(parts: Parts, tx: Tx, factory: FactoryId): Promise<null
 	for (const { loop } of await rows.loopsOf(tx, factory)) tx.delete(rows.loops, { factory, loop });
 	for (const { ticket } of await rows.ticketsOf(tx, factory)) tx.delete(rows.tickets, { factory, ticket });
 	await forgetScores(tx, rows.scores, factory);
+	tx.delete(rows.issueApps, { factory });
 	tx.delete(rows.factories, { factory });
 	return null;
 }

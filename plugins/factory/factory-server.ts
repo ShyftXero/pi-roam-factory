@@ -112,17 +112,33 @@ function openHeld({
 		steps: self.liveQuery(stepStore.set.of, one, { first: ROWS_MAX }),
 		fallbacks: self.liveQuery(stepStore.fallbacks.of, one, { first: 1 }),
 		skillSets: self.liveQuery(skillStore.sets.of, one, { first: ROWS_MAX }),
+		issueApps: self.liveQuery(store.issueApps.of, one, { first: 1 }),
 	};
 }
 
 /** What its pages show. */
 function stateOf(held: Held) {
-	const { factory, self, store, kept, loops, repositories, runs, works, asks, ownLoops, steps, fallbacks, skillSets } =
-		held;
+	const {
+		factory,
+		self,
+		store,
+		kept,
+		loops,
+		repositories,
+		runs,
+		works,
+		asks,
+		ownLoops,
+		steps,
+		fallbacks,
+		skillSets,
+		issueApps,
+	} = held;
 	const one = { factory };
 	return {
 		settings: () => self.derive([kept], ([{ rows }]) => rowOf(rows).settings),
 		skillSets: () => self.derive([skillSets], ([{ rows }]) => rows),
+		issueApps: () => self.derive([issueApps], ([{ rows }]) => rows[0] ?? []),
 		catalog: () => self.derive([kept], ([{ rows }]) => rowOf(rows).catalog),
 		pause: () => self.derive([kept], ([{ rows }]) => rowOf(rows).pause),
 		steps: () => self.derive([steps, kept], ([set, { rows }]) => stepsOf(set.rows, rowOf(rows).settings)),
@@ -270,6 +286,10 @@ function settingMembers({ factory, workspace, caller, store, stepStore, kept, fa
 			// As after a change of the model itself: a pause ends, and every repository is checked anew.
 			await store.change({ factory, change: { model: rowOf(kept.value.rows).settings.model } }, ctx);
 			return null;
+		},
+		setIssueApps: async ({ apps }, ctx) => {
+			if (caller.kind !== "person") throw forbidden("souliane.factory: a person chooses whose issues count");
+			return store.setIssueApps({ factory, apps }, ctx);
 		},
 		findRepositories: (ctx) => store.find({ factory }, ctx),
 		checkRepository: (args, ctx) => store.check({ factory, ...args }, ctx),

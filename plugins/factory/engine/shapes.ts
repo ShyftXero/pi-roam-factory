@@ -204,6 +204,8 @@ export type Settings = {
 	readonly keepDays: number;
 	/** Words that may not get into a public repository, such as the names of clients. */
 	readonly privateWords: readonly string[];
+	/** The GitHub Apps whose issues count as those of somebody with write access. */
+	readonly issueApps: readonly string[];
 };
 
 export type Ticket = {

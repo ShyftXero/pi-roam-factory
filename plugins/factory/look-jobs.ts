@@ -33,8 +33,8 @@ export function checkJob(parts: Parts) {
 			const input = {
 				repository: repository.repository,
 				folder: cloneOf(factory, repository),
-				// A check merges nothing.
-				settings: engineSettings(factory, repository),
+				// A check merges nothing, and reads no issue.
+				settings: engineSettings(factory, repository, []),
 				pi: await piUser(factory, ctx),
 			};
 			const look = async (use: Engine, run: RunProgram) => {

@@ -18,6 +18,7 @@ The factory's model, your repositories, the folder, sets of skills, private word
 | How much Factory does by itself | Ask me | "Ask me": a card before each merge. "By itself": it merges when checks are green and the review passed, also what asked "Merge?" already and has nothing left to ask |
 | Steps | as below | which model works on each step, how long, and what it is told |
 | Label | `factory` | which issues are built, and which pull requests of yours are repaired and merged |
+| Apps whose issues count | none | GitHub Apps, such as a bot of your own, whose issues are built without a card first, as if you had written them; their comments and pull requests stay a stranger's |
 | Pictures on GitHub | on | whether what a review saw stands on the pull request, for each private repository; in a public one it never does |
 | Chats here hand their work to Factory | on | chats in the factory's project write tickets instead of changing code |
 | Private words | none | such as the names of clients: Factory keeps them out of what it pushes and posts in a public repository |
@@ -169,7 +170,7 @@ So this file, read in, gives every review an hour at most, and changes nothing e
 
 A file from an earlier version may name sets of skills and the skills of a step. They are left out, and it says so.
 
-The machine, the folders, every sign-in and the list of your private words stay out. The names of the repositories go in
+The machine, the folders, every sign-in, the list of your private words and the apps whose issues count stay out. The names of the repositories go in
 only when you say so. Your own texts go in as they are; if a private word stands in one, the page names it first.
 
 Deleting a factory deletes its settings, too. So save them as files first, and note your private words.

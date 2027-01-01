@@ -3,6 +3,7 @@
 import { record, recordedIn, shapesOf } from "../../shared/test/shapes.ts";
 import * as advice from "../advice.ts";
 import * as contract from "../contract.ts";
+import { IssueAppRows } from "../issue-app-tables.ts";
 import * as items from "../item-tables.ts";
 import * as jobs from "../jobs.ts";
 import { Pictures } from "../picture-store.ts";
@@ -30,6 +31,7 @@ export const shapes = () =>
 		tables,
 		items,
 		{
+			IssueAppRows,
 			SkillSets,
 			Pictures,
 			StepRows,

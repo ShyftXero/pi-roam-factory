@@ -162,6 +162,7 @@ export function told(scene: Scene, request: Parameters<typeof shop>[0], place: P
 			steps: stepsOf(STEPS, { ...SETTINGS, model: place.model }),
 			fallbacks: [],
 			skillSets: [],
+			issueApps: [],
 		} satisfies EveryValue,
 		history: HISTORY,
 	};
