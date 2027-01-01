@@ -112,6 +112,21 @@ describe("a chat that asks for other accounts on GitHub", () => {
 		assert.match((await asks({ accounts: REVIEW })).said, /It does so already/);
 	});
 
+	it("may ask for each role and for the apps side by side, each once, and a yes to one leaves the others", async () => {
+		const { factory } = await projectWithAFactory(world, location());
+		await asks({ accounts: REVIEW });
+		await asks({ accounts: { role: "dev", accounts: ["robin"] } });
+		await asks({ issue_apps: ["helper"] });
+		const cards = await world.cards(3);
+		assert.match((await asks({ accounts: REVIEW })).said, /A card like this is open already/);
+		assert.match((await asks({ merge: "by-itself" })).said, /A card like this is open already/);
+		for (const { request } of cards) await press(request, { choice: "Yes" });
+		await world.with(factory, async (held, ctx) => {
+			await until(held.accounts!, ({ dev, review }) => dev.length + review.length === 2, within("both", ctx));
+			await until(held.issueApps!, (apps) => apps.length === 1, within("the apps", ctx));
+		});
+	});
+
 	it("hears at once where one doesn't work, with no card", async () => {
 		const { factory } = await projectWithAFactory(world, location());
 		world.engine.accountFails = "acme/shop: no sign-in as shop-review: its key can't be read";

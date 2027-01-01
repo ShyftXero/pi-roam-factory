@@ -150,17 +150,24 @@ async function act(parts: Parts, tx: Tx, line: FactoryLine, want: Want): Promise
 }
 
 /** Throws where `person` has such a card, or refused `title` within a day; what is older goes. */
-async function makeWay(parts: Parts, tx: Tx, { factory, person }: Asking, title: string): Promise<void> {
+async function makeWay(parts: Parts, tx: Tx, { factory, person, wanted }: Asking, title: string): Promise<void> {
 	const shown = (await parts.rows.questionsOf(tx, factory)).filter(
 		(row) => isMore(row) && shownFrom(row) <= epochNow(),
 	);
 	for (const row of shown.filter((each) => (askerOf(each) ?? person) === person)) {
 		const until = shownFrom(row) + DAY;
 		if (row.key === MORE_TOLD || until < epochNow() || askerOf(row) === undefined) await takeBack(parts, tx, row);
-		else if (!isAnswered(row)) throw notAsked("A card like this is open already. Ask again once it is answered.");
-		else if (row.title === title)
+		else if (!isAnswered(row)) {
+			// Who the factory is for each role, and whom it believes, are questions of their own: they stand side by side.
+			if (row.title === title || !(isOfTrust(wanted) && isOfTrust(JSON.parse(row.loop))))
+				throw notAsked("A card like this is open already. Ask again once it is answered.");
+		} else if (row.title === title)
 			throw notAsked(`They said no. Not to be asked again before ${new Date(until).toISOString()}.`);
 	}
+}
+
+function isOfTrust(asked: Pick<Wanted, "accounts" | "issue_apps"> & Pick<Want, "issueApps">): boolean {
+	return (asked.accounts ?? asked.issue_apps ?? asked.issueApps) !== undefined;
 }
 
 /** Once question `id` got a yes: notes in its words why that can't be done; `""`: all is as the card showed it. */
