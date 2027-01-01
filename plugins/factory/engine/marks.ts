@@ -30,6 +30,12 @@ export function findingMark({ begun }: Pick<ReviewMark, "begun">): string {
 	return `<!-- factory:finding begun=${begun} -->`;
 }
 
+/** What its mark says; `null`: it is no review of the factory's. */
+export function reviewIn(text: string): ReviewMark | null {
+	const [, head = "", verdict, begun = ""] = REVIEW.exec(text) ?? [];
+	return verdict === "pass" || verdict === "changes" ? { head, verdict, begun } : null;
+}
+
 export function isReview(text: string): boolean {
 	return REVIEW.test(text);
 }

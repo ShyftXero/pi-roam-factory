@@ -127,6 +127,19 @@ describe("a chat that asks for other accounts on GitHub", () => {
 		);
 	});
 
+	it("is told on the card that what an account approved stays once that is taken off", async () => {
+		const { factory } = await projectWithAFactory(world, location());
+		await asks({ accounts: { role: "approve", accounts: ["shop-review 22 ~/keys/review.pem"] } });
+		const { request, text } = await theCard();
+		assert.doesNotMatch(text, /approved stays/);
+		await press(request, { choice: "Yes" });
+		await world.with(factory, (held, ctx) =>
+			until(held.accounts!, ({ approve }) => approve[0]?.name === "shop-review", within("the account", ctx)),
+		);
+		await asks({ accounts: { role: "approve", accounts: [] } });
+		assert.match((await theCard()).text, /What shop-review\[bot\] approved stays, .* Dismiss it on GitHub/);
+	});
+
 	it("may ask for each role and for the apps side by side, each once, and a yes to one leaves the others", async () => {
 		const { factory } = await projectWithAFactory(world, location());
 		await asks({ accounts: REVIEW });

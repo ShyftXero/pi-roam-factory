@@ -10,10 +10,11 @@ import {
 	findingMark,
 	isFinding,
 	type ReviewMark,
+	reviewIn,
 	reviewMark,
 	withoutMarks,
 } from "./marks.ts";
-import { isOf, isOurs } from "./own-logins.ts";
+import { isItsReviewers, isOf, reviewerIn } from "./own-logins.ts";
 import { looksInWords, picturesIn, postPictures } from "./pictures.ts";
 import { type Private, tellsAWeakness, whatIsPrivateIn } from "./privacy.ts";
 import { REPLY, RESOLVE_THREAD } from "./questions.ts";
@@ -59,37 +60,68 @@ export async function postReview(
 	return whyNot(showPictures(run, repository, review, folder));
 }
 
-export function reviewerIn(accounts: Repository["accounts"]): Account | undefined {
-	return accounts?.review.find(({ kind }) => kind === "app");
-}
-
 /** What a check of the reviewer is called: a repository can demand it of this very app before a merge. */
 export function checkNameOf({ name }: Pick<Account, "name">): string {
 	return `review/${name}`;
 }
 
-/** Whether it says already what the reviewer's check has to, or there is no such check. */
-export async function isMarked(run: RunProgram, { name, accounts }: Repository, head: string): Promise<boolean> {
-	const reviewer = reviewerIn(accounts);
-	if (reviewer === undefined) return true;
-	const all = await askRestPages(run, `repos/${name}/commits/${head}/statuses?per_page=100`);
-	return all.some((each) => each.at("context").text === checkNameOf(reviewer));
+/**
+ * What the reviewer's check says on a commit; `null`: nothing yet. Anybody who may write can set one of the same name, and a
+ * repository can demand this very app's, so only its own counts.
+ */
+async function checkOn(run: RunProgram, repository: string, reviewer: Account, head: string): Promise<Check | null> {
+	// GitHub lists the newest first.
+	const all = await askRestPages(run, `repos/${repository}/commits/${head}/statuses?per_page=100`);
+	const own = all.find(
+		(each) =>
+			each.at("context").text === checkNameOf(reviewer) &&
+			isOf(reviewer, each.at("creator").maybe?.at("login").text ?? ""),
+	);
+	return own === undefined ? null : { state: own.at("state").text, at: Date.parse(own.at("created_at").text) };
 }
 
-/** Has the commit carry the reviewer's own check, where an app reviews. What a person did with it stands. */
+type Check = { readonly state: string; readonly at: number };
+
+/**
+ * Whether nothing the reviewer said since its review passed speaks against a green check. It may refuse a commit from
+ * outside the factory, by its check or by asking for changes: only a review that passed after that outweighs it.
+ */
+async function isItsNewestWordAPass(
+	run: RunProgram,
+	repository: string,
+	reviewer: Account,
+	{ number, head }: Pick<Pull, "number" | "head">,
+	check: Check | null,
+): Promise<boolean> {
+	const all = await askRestPages(run, `repos/${repository}/pulls/${number}/reviews?per_page=100`);
+	const own = all
+		.filter((each) => isOf(reviewer, each.at("user").maybe?.at("login").text ?? ""))
+		.map((each) => ({
+			mark: each.textIfThere("commit_id") === head ? reviewIn(each.at("body").text) : null,
+			isRefusal: each.textIfThere("state") === "CHANGES_REQUESTED",
+			at: Date.parse(each.textIfThere("submitted_at") ?? ""),
+		}));
+	const newest = own.findLast(({ mark }) => mark !== null);
+	if (newest?.mark?.verdict === "changes") return false;
+	const refusals = [...own.filter(({ isRefusal }) => isRefusal), ...(check === null ? [] : [check])];
+	return refusals.every(({ at }) => newest !== undefined && newest.at > at);
+}
+
+/** Has the commit carry the reviewer's own check, where an app reviews. What the app itself refused later stands. */
 export async function markCommit(
 	run: RunProgram,
 	{ name, accounts }: Repository,
-	head: string,
+	pull: Pick<Pull, "number" | "head">,
 	isPassed: boolean,
 ): Promise<void> {
 	const reviewer = reviewerIn(accounts);
 	if (reviewer === undefined) return;
 	const state = isPassed ? "success" : "failure";
-	// GitHub takes a thousand for a commit, and lists the newest first.
-	const all = await askRestPages(run, `repos/${name}/commits/${head}/statuses?per_page=100`);
-	if (all.find((each) => each.at("context").text === checkNameOf(reviewer))?.at("state").text === state) return;
-	await sendRest(run, "POST", `repos/${name}/statuses/${head}`, {
+	// GitHub takes a thousand for a commit.
+	const check = await checkOn(run, name, reviewer, pull.head);
+	if (check?.state === state) return;
+	if (isPassed && !(await isItsNewestWordAPass(run, name, reviewer, pull, check))) return;
+	await sendRest(run, "POST", `repos/${name}/statuses/${pull.head}`, {
 		state,
 		context: checkNameOf(reviewer),
 		description: isPassed ? "The factory's review passed" : "The factory's review found something to change",
@@ -207,20 +239,12 @@ async function send(run: RunProgram, { place, review, mark, priv, changed }: ToS
 	}
 }
 
-/** Where an app reviews, only its own word is its review: one by the machine's sign-in came before it. */
 async function isPosted(run: RunProgram, place: string, repository: Repository, mark: ReviewMark): Promise<boolean> {
 	return (await askRestPages(run, `${place}?per_page=100`)).some(
 		(review) =>
 			isItsReviewers(repository, review.at("user").maybe?.at("login").text ?? null) &&
 			review.at("body").text.includes(reviewMark(mark)),
 	);
-}
-
-function isItsReviewers(repository: Repository, login: string | null): boolean {
-	const reviewer = reviewerIn(repository.accounts);
-	if (reviewer === undefined) return isOurs(repository, login);
-	const all = repository.accounts?.review ?? [];
-	return login !== null && all.some((account) => isOf(account, login));
 }
 
 /** Prose or a picture beside a weakness would point at it. */

@@ -156,7 +156,7 @@ graphql
 query=
 query($owner: String!, $name: String!, $after: String) {
   repository(owner: $owner, name: $name) {
-    pullRequests(states: OPEN, first: 25, after: $after, orderBy: {field: CREATED_AT, direction: ASC}) {
+    pullRequests(states: OPEN, first: 24, after: $after, orderBy: {field: CREATED_AT, direction: ASC}) {
       pageInfo { hasNextPage endCursor }
       nodes {
         id number title url body createdAt lastEditedAt isDraft isCrossRepository authorAssociation
@@ -181,12 +181,23 @@ query($owner: String!, $name: String!, $after: String) {
         latestOpinionatedReviews(writersOnly: true, first: 100) { pageInfo { hasNextPage } nodes { ...review } }
         comments(last: 100) { nodes { createdAt body authorAssociation author { __typename login } } }
         reviewThreads(first: 100) { pageInfo { hasNextPage } nodes { isResolved } }
+        timelineItems(
+          last: 100
+          itemTypes: [BASE_REF_CHANGED_EVENT, AUTOMATIC_BASE_CHANGE_SUCCEEDED_EVENT, REVIEW_DISMISSED_EVENT]
+        ) {
+          nodes {
+            __typename
+            ... on BaseRefChangedEvent { createdAt }
+            ... on AutomaticBaseChangeSucceededEvent { createdAt }
+            ... on ReviewDismissedEvent { dismissalMessage review { id } }
+          }
+        }
       }
     }
   }
 }
 fragment review on PullRequestReview {
-  state body submittedAt authorAssociation author { __typename login } commit { oid }
+  id state body submittedAt authorAssociation author { __typename login } commit { oid }
 }
 fragment checks on Commit {
   statusCheckRollup {

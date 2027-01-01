@@ -82,6 +82,14 @@ export type Issue = {
 	readonly subIssues?: readonly string[];
 };
 
+/** `may be given`: nothing but the approval is missing for it. `unread`: the newest review of this commit isn't a pass. */
+export type Standing = "may be given" | "given" | "nobody may" | "unread" | "retargeted" | "refused" | "dismissed";
+
+/** An approval of the factory's that GitHub counts. `wrong`: why it may not stand, as the end of a sentence. */
+export type Given = { readonly id: string; readonly by: string; readonly wrong: string | null };
+
+export type Approval = { readonly id: string; readonly standing: Standing; readonly given: readonly Given[] };
+
 export type Pull = {
 	readonly kind: "pull";
 	readonly number: number;
@@ -115,8 +123,10 @@ export type Pull = {
 	/** It changes no file. */
 	readonly isEmpty: boolean;
 	readonly needsApproval: boolean;
-	/** One of the factory's accounts that didn't open it may give that approval. */
-	readonly factoryApproves?: true;
+	/** It was given another branch to go to since its newest review began. */
+	readonly isTurned?: true;
+	/** What the factory's own approval comes to (`standing.ts`); left out: none is demanded or stands, or nobody gives one. */
+	readonly approval?: Approval;
 	readonly changesRequested: boolean;
 	/** The issues of this repository that its merge closes. */
 	readonly closes: readonly number[];
@@ -129,8 +139,8 @@ export type Pull = {
 	readonly leftAlone: string | null;
 };
 
-/** `head`: null when GitHub has the pull request no longer. */
-export type PullNow = { readonly ending: Ending | null; readonly head: string | null };
+/** `head` and `base`: null when GitHub has the pull request no longer. */
+export type PullNow = { readonly ending: Ending | null; readonly head: string | null; readonly base: string | null };
 
 /** The pull request that work on a branch became. */
 export type PullBehind = {

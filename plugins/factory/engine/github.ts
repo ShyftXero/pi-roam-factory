@@ -4,7 +4,7 @@ import type { Accounts } from "../accounts.ts";
 import type { Answer } from "./answer.ts";
 import { askGraphql, askGraphqlParts, askIfThere, askRest, askRestPages, sendRest } from "./gh.ts";
 import { loginIn } from "./login.ts";
-import { ownLogins } from "./own-logins.ts";
+import { hasAccounts } from "./own-logins.ts";
 import type { People } from "./people.ts";
 import { checksOf, hasLabel, pullIn } from "./pull.ts";
 import { ISSUES, PULLS, REPOSITORY, THREADS } from "./questions.ts";
@@ -35,7 +35,7 @@ export async function readRepository(run: RunProgram, name: string, accounts?: A
 		url: repository.at("url").text,
 		defaultBranch: branch.at("name").text,
 		viewer: login,
-		...(accounts === undefined || ownLogins(accounts).size === 0 ? {} : { accounts }),
+		...(hasAccounts(accounts) ? { accounts } : {}),
 		viewerName: viewer.at("name").maybe?.text || login,
 		viewerEmail: `${viewer.at("databaseId").number}+${login}@users.noreply.github.com`,
 		mayWrite: ["ADMIN", "MAINTAIN", "WRITE"].includes(permission),
@@ -172,9 +172,10 @@ export async function readIssueEnding(
 
 export async function readPullNow(run: RunProgram, repository: string, number: number): Promise<PullNow> {
 	const pull = await askIfThere(run, `repos/${repository}/pulls/${number}`);
-	if (pull === null) return { ending: "closed", head: null };
+	if (pull === null) return { ending: "closed", head: null, base: null };
 	const closed = pull.at("state").text === "open" ? null : "closed";
-	return { ending: pull.at("merged").flag ? "merged" : closed, head: pull.at("head", "sha").text };
+	const [head, base] = [pull.at("head", "sha").text, pull.at("base", "ref").text];
+	return { ending: pull.at("merged").flag ? "merged" : closed, head, base };
 }
 
 /** How the newest pull request of a branch ended after `since`. Null: there is none that ended. */

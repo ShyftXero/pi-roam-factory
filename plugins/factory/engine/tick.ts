@@ -1,7 +1,7 @@
 // One tick: look at GitHub, decide, do what the engine does itself, and hand the rest to the plugin.
 
 import type { Role } from "../accounts.ts";
-import { approve, approveWhatPassed } from "./approval.ts";
+import { letIn, takeBackWhatIsWrong } from "./approval.ts";
 import { privateFor } from "./behind.ts";
 import { runCancelledAgain } from "./cancelled.ts";
 import { itsChecksAllowAReview } from "./case.ts";
@@ -12,7 +12,7 @@ import { cleanUp } from "./cleanup.ts";
 import { Decision, type MergeToDo, type Unposted } from "./decide.ts";
 import { refusalOf, TASKS } from "./flow.ts";
 import { gitMustBeNewEnough } from "./gh.ts";
-import { closePull, gotWhatIsNew, merge, openPull, readChangedFiles, readPullNow } from "./github.ts";
+import { closePull, gotWhatIsNew, openPull, readChangedFiles, readPullNow } from "./github.ts";
 import { keyOf } from "./identity.ts";
 import { signedOut } from "./kept-here.ts";
 import { builtOnOpen, clashesWithBase, joinPieces } from "./landing.ts";
@@ -20,7 +20,7 @@ import { ruleIn } from "./lessons.ts";
 import { look } from "./look.ts";
 import { readMarks } from "./look-twice.ts";
 import { makeCommit, sendCommit, whyNotToSend } from "./one-commit.ts";
-import { backToItsReviewer, type Marking, mark, markWhatPassed, troubleOf } from "./own-check.ts";
+import { backToItsReviewer, type Marking, mark, markReview, markWhatPassed, troubleOf } from "./own-check.ts";
 import { ownNames } from "./own-names.ts";
 import { showsOnGitHub } from "./pictures.ts";
 import { passagesFor, passagesOfSaid, placesOf, whyNotToPost } from "./privacy.ts";
@@ -34,7 +34,6 @@ import { asksIn, sensitiveIn } from "./sensitive.ts";
 import {
 	DONE,
 	type Item,
-	isPass,
 	judges,
 	type ReviewToPost,
 	type Seen,
@@ -123,9 +122,9 @@ class Tick {
 		if (await this.#sender.sendAll()) await this.#wait();
 		await this.#openPulls();
 		await this.#postReviews();
+		const lost = await takeBackWhatIsWrong(this.#marking(), this.#given);
 		await markWhatPassed(this.#marking(), this.#given);
-		await approveWhatPassed(this.#marking(), this.#given);
-		await this.#mergeAll();
+		await this.#mergeAll(lost);
 		await this.#closeWhatIsEmpty();
 		await this.#prepareFolders();
 		await this.#cleanUp();
@@ -223,25 +222,17 @@ class Tick {
 		if (pulls.length > 0) await this.#wait();
 	}
 
-	/** What GitHub gets to hear of a review beside its words: the reviewer's check, and the approval. */
-	async #settle(pull: Pull, isPassed: boolean): Promise<void> {
-		await mark(this.#marking(), pull, isPassed);
-		if (isPassed) await approve(this.#marking(), pull);
-	}
-
 	async #postReviews(): Promise<void> {
 		const { reviews } = this.#decision;
 		for (const review of reviews) {
 			const trouble = await troubleOf(this.#postReview(review));
 			if (trouble) this.#refused(review.item, trouble);
-			// One that a second agent has to look at, too, hasn't passed yet.
-			else if (this.#decision.items.get(review.item.key)?.state !== "second-look")
-				await this.#settle({ ...review.pull, head: review.verdict.head }, isPass(review.verdict));
+			else await markReview(this.#marking(), review);
 		}
 		for (const { item, pull } of this.#decision.wereRead) {
 			const trouble = await troubleOf(sayThatItWasRead(this.#as("review"), this.#seen.repository, pull));
 			if (trouble) this.#refused(item, trouble);
-			else await this.#settle(pull, true);
+			else await mark(this.#marking(), pull, true);
 		}
 		if (reviews.length > 0) await this.#wait();
 	}
@@ -274,27 +265,36 @@ class Tick {
 		if (closings.length > 0) await this.#wait();
 	}
 
-	async #mergeAll(): Promise<void> {
+	/** `lost`: the numbers of those whose old approval was just taken back. */
+	async #mergeAll(lost: ReadonlySet<number>): Promise<void> {
 		for (const [position, toDo] of this.#decision.merges.entries()) {
 			// One merge changes the branch the next one goes to.
 			if (position > 0) await this.#wait();
-			await this.#merge(toDo);
+			if (lost.has(toDo.item.number ?? 0)) this.#holdBack(toDo.item, "Its old approval was taken back just now.");
+			else await this.#merge(toDo);
 		}
 	}
 
 	async #merge({ item, head }: MergeToDo): Promise<void> {
-		const { repository } = this.#seen;
 		const pull = this.#things.get(item.key);
 		if (item.number === null || pull === undefined || !isPull(pull)) return;
 
-		const trouble = await troubleOf(merge(this.#as("general"), repository, pull, head));
-		if (trouble === null) return this.#step("merged on GitHub", item);
+		const ended = await letIn(this.#marking(), { pull, head, wait: this.#wait });
+		if (ended.kind === "done") return this.#step("merged on GitHub", item);
 
 		const now = await this.#readAfterARefusal(item.number, head);
 		if (now.ending !== null) this.#step(now.ending === "merged" ? "merged on GitHub" : "closed or taken back", item);
 		else if (now.head !== null && now.head !== head) this.#step("seen open", item, "", { ...pull, head: now.head });
-		else if (says(trouble, ...MERGE_LATER)) this.#step("GitHub isn't ready for it yet", item, trouble.message);
-		else this.#refused(item, trouble);
+		else if (ended.kind === "later") this.#holdBack(item, ended.why);
+		else this.#notNow(item, ended.trouble, MERGE_LATER);
+	}
+
+	/** The next look finds what holds it: whoever said yes isn't asked again for that. */
+	#holdBack(item: Item, note: string): void {
+		this.#step("GitHub still holds it back", item);
+		const { items, warnings } = this.#decision;
+		items.set(item.key, { ...(items.get(item.key) ?? item), note });
+		warnings.push({ text: `${nameOf(item)}: ${note}`, url: item.url });
 	}
 
 	/** A merge or a push of somebody else may show a moment late. */
@@ -323,13 +323,14 @@ class Tick {
 			} catch (error) {
 				if (!(error instanceof Trouble)) throw error;
 				decision.prepared(start, null);
-				this.#notStarted(item, error);
+				this.#notNow(item, error);
 			}
 		}
 	}
 
-	#notStarted(item: Item, trouble: Trouble): void {
-		if (says(trouble, ...NOT_THERE_YET)) this.#step("GitHub isn't ready for it yet", item, trouble.message);
+	/** `later`: GitHub's words where it only needs a moment. */
+	#notNow(item: Item, trouble: Trouble, later: readonly string[] = NOT_THERE_YET): void {
+		if (says(trouble, ...later)) this.#step("GitHub isn't ready for it yet", item, trouble.message);
 		else this.#refused(item, trouble);
 	}
 

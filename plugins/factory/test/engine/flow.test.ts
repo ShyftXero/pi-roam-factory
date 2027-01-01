@@ -114,16 +114,17 @@ describe("the table for a pull request", () => {
 			// Ready already, and stays so while GitHub merges its target into it.
 			"ready: itMayLackAMerge",
 			"asked-to-merge: itMayNotBeMerged",
-			"merging: always",
+			"merging: itIsNoLongerLetIn",
+			"merging: itMayBeMergedWithoutAsking",
 			"merging: triesAreLeft",
 			"stuck,aside: itPassedAndTheOwnerKnows",
 		]);
 	});
 
-	it("merges only from ready or its card", () => {
+	it("merges only from ready or its card, or again what a person let in there", () => {
 		assert.deepEqual(
 			PULL.filter(({ to }) => to === "merging").flatMap(({ from }) => from),
-			["ready", "asked-to-merge", "asked-to-merge"],
+			["ready", "asked-to-merge", "asked-to-merge", "merging"],
 		);
 	});
 });

@@ -366,7 +366,16 @@ export const PULL: readonly Row[] = [
 		to: "findings",
 		and: ["count from zero"],
 	},
-	{ from: ["merging"], when: "seen open", only: is.always, to: "ready" },
+	// It stays there after a look only for a person's yes that GitHub held back: nobody is asked the same again
+	{ from: ["merging"], when: "seen open", only: is.itIsNoLongerLetIn, to: "ready" },
+	{
+		from: ["merging"],
+		when: "Shipping is due",
+		only: is.itWasLetInBeforeAndMayBeMerged,
+		to: "merging",
+		and: ["merge exactly this commit"],
+	},
+	{ from: ["merging"], when: "GitHub still holds it back", only: is.itMayBeMergedWithoutAsking, to: "ready" },
 	{
 		from: ["merging"],
 		when: "GitHub isn't ready for it yet",

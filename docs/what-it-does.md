@@ -141,6 +141,8 @@ for real](safety.md#what-nobody-has-tried-yet).
   it was open, in a private repository
 - Merges nothing more while the default branch is red, and has an agent repair it, without a question
 - Says so when GitHub demands somebody else's approval, and leaves the merge to them
+- Gives that approval itself, right before the merge, where you chose accounts for approving, and takes it back when a
+  later review, a newer commit or another target says otherwise
 - Merges no pull request of its own that changes nothing any more: a card asks whether to close it
 - Removes worktree and branch after the merge, and keeps for some days what holds unsaved work
 
