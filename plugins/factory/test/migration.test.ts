@@ -26,11 +26,17 @@ import {
 } from "@earendil-works/pi-roam/v1";
 import { onStore } from "../../shared/test/on-store.ts";
 import { FactoryId } from "../contract.ts";
+import { engineSettings } from "../engine-call.ts";
 import { FirstItems, Items } from "../item-tables.ts";
 import { factoryPlugin } from "../plugin.ts";
+import { settingsOf } from "../rows.ts";
 import { type Count, Scores } from "../score-tables.ts";
+import { stored } from "../stored-values.ts";
 import {
 	Factories,
+	FactoriesWithHeldLabels,
+	FactoriesWithLookBack,
+	type FactoryLine,
 	FirstFactories,
 	FirstLoops,
 	FirstQuestions,
@@ -90,6 +96,7 @@ const {
 	pausedUntil: _until,
 	chatsHandOver: _chats,
 	gaveLookBack: _gave,
+	epicsWait: _epics,
 	...sinceTheFirst
 } = factoryLine();
 // Version 1 had the number of agents at once, which a person set.
@@ -307,6 +314,52 @@ it("opens the counts that version 2 stored", async () => {
 		rmSync(folder, { recursive: true, force: true });
 	}
 });
+
+/** What holds an issue back in a factory, as its page shows it and as the engine goes by it. */
+function heldIn(row: FactoryLine) {
+	const both = [settingsOf(row), engineSettings(row, {}, [], undefined)];
+	return both.map(({ heldLabels, epicsWait }) => ({ heldLabels, epicsWait }));
+}
+
+/** The factories' table in a store, as one version of the code has it: `write` puts `row` there, `read` says `heldIn`. */
+const factoriesAs = (table: unknown, row: object) =>
+	defineFacet((host) => {
+		host.serve(Store, (_params, self) => {
+			const rows = self.table(table as typeof Factories);
+			return {
+				write: (ctx) =>
+					self.tx(async (tx) => {
+						tx.put(rows, row as FactoryLine);
+						return null;
+					}, ctx),
+				read: (_args, ctx) =>
+					self.tx(async (tx) => (await tx.page(rows, query(Factories), 10)).items.flatMap(heldIn), ctx),
+			};
+		});
+	});
+
+for (const [what, table, saved] of [
+	["version 7 stored", FactoriesWithLookBack, {}],
+	["version 8 stored without a list", FactoriesWithHeldLabels, {}],
+	["version 8 stored with a list, which stays", FactoriesWithHeldLabels, { heldLabels: ["later"] }],
+] as const)
+	it(`holds nothing back by itself in a factory that ${what}`, async () => {
+		const { epicsWait: _wait, ...before } = factoryLine(stored(saved));
+		const folder = mkdtempSync(join(tmpdir(), "factory-store-"));
+		try {
+			const path = join(folder, "store.db");
+			await onStore(path, factoriesAs(table, before), async (host) =>
+				(await host.get(Store, {}, context)).write(context),
+			);
+			const read = await onStore(path, factoriesAs(Factories, before), async (host) =>
+				(await host.get(Store, {}, context)).read({}, context),
+			);
+			const held = { heldLabels: [], epicsWait: false, ...saved };
+			assert.deepEqual(read, [held, held], "on the page, and for the engine");
+		} finally {
+			rmSync(folder, { recursive: true, force: true });
+		}
+	});
 
 it("drops what a loop said of a branch's protection, which the check alone says now", async () => {
 	const url = "https://github.com/acme/shop";

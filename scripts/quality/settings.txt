@@ -7,6 +7,7 @@ factory: factory.json | settings.tries
 factory: factory.json | settings.merge
 factory: factory.json | settings.label
 factory: factory.json | settings.heldLabels[]
+factory: factory.json | settings.epicsWait
 factory: factory.json | settings.keepDays
 factory: factory.json | settings.chatsHandOver
 factory: factory.json | steps.default.minutes
@@ -68,6 +69,8 @@ factory: page | Accounts on GitHub > Reviewing
 factory: page | Accounts on GitHub > Approving
 factory: page | Accounts on GitHub > Everything else
 factory: page | General > Label
+factory: page | General > Labels that hold an issue back
+factory: page | General > Epics wait for their sub-issues
 factory: page | General > Apps whose issues count
 factory: page | General > Delete sessions after
 factory: page | General > Chats here hand their work to Factory

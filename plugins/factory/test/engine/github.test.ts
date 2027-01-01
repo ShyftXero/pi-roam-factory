@@ -283,8 +283,8 @@ describe("an issue with the label", () => {
 				editedAt: "2026-12-22T09:00:00Z",
 				reopenedAt: "2026-12-22T09:30:00Z",
 				blockedBy: [],
-				labels: ["factory"],
 				subIssues: [],
+				labels: ["factory"],
 			},
 		]);
 	});

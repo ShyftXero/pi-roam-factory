@@ -10,10 +10,15 @@ issue.
 Where one issue needs another one first, mark it on GitHub as “Blocked by” that one, then give it the label right away:
 Factory begins it once all that block it are closed, and the other way round its work may have begun already.
 
-An issue that carries a label you named as a held label — `status:blocked` for a new factory — is not begun either: the
-Board says which label holds it, and Factory begins it once the label comes off. You set the list of held labels in
-[the settings file](settings.md#as-files). An epic is held the same way while it has open sub-issues: Factory builds the
-sub-issues, and takes up the epic once they are all closed.
+Two more things can hold an issue back, each with [a setting of its own](settings.md):
+
+- a label that you named for it, `status:blocked` in a new factory. Nothing begins while the issue carries it.
+- open sub-issues, so that an epic comes last. This is on in a new factory. Give each sub-issue the label `factory`, too:
+  Factory builds none without it, and the epic waits until somebody closes that one. It reads up to 100 sub-issues, the
+  most GitHub allows.
+
+The Board says what the issue waits for, and it begins by itself after that. In a factory from before these settings were
+there, both are off until you turn them on.
 
 A pull request from a branch of the repository gets repaired and merged like the factory's own when you give it the same
 label. Updates by Dependabot are reviewed and merged without one. A card asks you before an agent tries one, since that

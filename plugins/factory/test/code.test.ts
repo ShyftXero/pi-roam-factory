@@ -49,6 +49,8 @@ function changed(own: Partial<OwnLoop> = {}): Now {
 		tries: 3,
 		merge: "by-itself",
 		label: "robot",
+		heldLabels: ["later", "needs design"],
+		epicsWait: false,
 		keepDays: 0,
 		privateWords: ["Initech"],
 		chatsHandOver: false,

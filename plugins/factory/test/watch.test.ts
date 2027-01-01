@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { setTimeout as pause } from "node:timers/promises";
 import { comes } from "../../shared/test/comes.ts";
-import type { FactoryId } from "../contract.ts";
+import type { FactoryId, SettingsChange } from "../contract.ts";
 import { ASKS_FOR_A_PAUSE, Trouble } from "../engine/trouble.ts";
 import { issue, nothing, type Run, SHOP, type World, worldForEach } from "./kit.ts";
 
@@ -282,12 +282,17 @@ describe("what Factory knows by itself", () => {
 		assert.equal((await world.run(factory, "code", "the coding loop", () => true)).lastRunAt, null);
 	});
 
-	it("has every loop that is on look at once when the merge rule changes", async () => {
-		const factory = await world.factory([]);
-		await world.only(factory, "code");
-		const first = await world.run(factory, "code", "its first look", ran);
-		await world.with(factory, (held, ctx) => held.changeSettings!({ merge: "by-itself" }, ctx));
-		await world.run(factory, "code", "another look", ({ lastRunAt }) => lastRunAt! > first.lastRunAt!);
-		assert.deepEqual(looks(), ["code", "code"]);
-	});
+	for (const [what, change] of [
+		["the merge rule changes", { merge: "by-itself" }],
+		["the labels that hold an issue change", { heldLabels: [] }],
+		["epics no longer wait", { epicsWait: false }],
+	] as const satisfies readonly (readonly [string, SettingsChange])[])
+		it(`has every loop that is on look at once when ${what}`, async () => {
+			const factory = await world.factory([]);
+			await world.only(factory, "code");
+			const first = await world.run(factory, "code", "its first look", ran);
+			await world.with(factory, (held, ctx) => held.changeSettings!(change, ctx));
+			await world.run(factory, "code", "another look", ({ lastRunAt }) => lastRunAt! > first.lastRunAt!);
+			assert.deepEqual(looks(), ["code", "code"]);
+		});
 });

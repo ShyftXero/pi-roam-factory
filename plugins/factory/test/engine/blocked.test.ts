@@ -1,4 +1,5 @@
-// An issue that GitHub shows as blocked by another one isn't begun while that one is open. A repair that only another piece
+// An issue that GitHub shows as blocked by another one isn't begun while that one is open, nor one that a label or its open
+// sub-issues hold, where a person wants that. A repair that only another piece
 // can get green says so, and needs no person.
 import assert from "node:assert/strict";
 import { describe, it, type TestContext } from "node:test";
@@ -99,40 +100,70 @@ describe("an issue that is blocked on GitHub", () => {
 	});
 });
 
-describe("an issue with a held label", () => {
-	it("isn't begun while it carries one, says so, and begins once it is gone", async (t) => {
+describe("an issue with a label that holds it back", () => {
+	it("isn't begun while it carries one, says which, and begins by itself once that is gone", async (t) => {
 		const shop = new Shop(t);
-		shop.settings = { ...shop.settings, heldLabels: ["status:blocked"] };
+		shop.settings = { ...shop.settings, heldLabels: ["status:blocked", "later"] };
 		const issue = shop.addIssue({ labels: ["factory", "status:blocked"] });
-		assert.deepEqual(
-			[kinds(await shop.tick("code")), shop.item(7).state, shop.item(7).note],
-			[[], "found", "Waits for status:blocked."],
-		);
+		assert.deepEqual(kinds(await shop.tick("code")), []);
+		assert.deepEqual([shop.item(7).state, shop.item(7).note], ["found", "Waits for status:blocked."]);
 
 		issue.labels = ["factory"];
+
 		assert.deepEqual(kinds(await shop.tick("code")), ["start"]);
 	});
 
-	it("holds only for the labels a person named, not any other", async (t) => {
-		const shop = new Shop(t);
-		shop.settings = { ...shop.settings, heldLabels: ["status:blocked"] };
-		shop.addIssue({ labels: ["factory", "needs-triage"] });
-		assert.deepEqual(kinds(await shop.tick("code")), ["start"]);
+	it("is held whatever is written in capitals, on GitHub or in the settings", async (t) => {
+		for (const [label, held] of [
+			["Status:Blocked", "status:blocked"],
+			["status:blocked", "STATUS:blocked"],
+		] as const) {
+			const shop = new Shop(t);
+			shop.settings = { ...shop.settings, heldLabels: [held] };
+			shop.addIssue({ labels: ["factory", label] });
+			assert.deepEqual([kinds(await shop.tick("code")), shop.item(7).note], [[], `Waits for ${label}.`]);
+		}
+	});
+
+	it("is begun with a label that isn't named, and with any where none is", async (t) => {
+		for (const heldLabels of [["blocked"], []]) {
+			const shop = new Shop(t);
+			shop.settings = { ...shop.settings, heldLabels };
+			shop.addIssue({ labels: ["factory", "status:blocked"] });
+			assert.deepEqual(kinds(await shop.tick("code")), ["start"]);
+		}
 	});
 });
 
-describe("an epic with open sub-issues", () => {
-	it("isn't begun while a child is open, says which, and begins once they all close", async (t) => {
-		const shop = new Shop(t);
-		const child = blocker(8);
-		shop.addIssue({ subIssues: { nodes: [child] } });
-		assert.deepEqual(
-			[kinds(await shop.tick("code")), shop.item(7).state, shop.item(7).note],
-			[[], "found", "Waits for #8."],
-		);
+describe("an issue with open sub-issues", () => {
+	const epic = (test: TestContext, epicsWait: boolean, ...nodes: (PlayedBlocker | null)[]) => {
+		const shop = new Shop(test);
+		shop.settings = { ...shop.settings, epicsWait };
+		shop.addIssue({ subIssues: { nodes } });
+		return shop;
+	};
 
-		child.state = "CLOSED";
+	it("waits for them where epics do, says for which, and begins by itself once all are closed", async (t) => {
+		const [eight, nine] = [blocker(8), blocker(9, "acme/bakery")];
+		const shop = epic(t, true, eight, nine, null);
+		assert.deepEqual(kinds(await shop.tick("code")), []);
+		assert.deepEqual([shop.item(7).state, shop.item(7).note], ["found", "Waits for #8, acme/bakery#9."]);
+
+		eight.state = "CLOSED";
+		nine.state = "CLOSED";
+
 		assert.deepEqual(kinds(await shop.tick("code")), ["start"]);
+	});
+
+	it("is begun where epics don't wait", async (t) => {
+		assert.deepEqual(kinds(await epic(t, false, blocker(8)).tick("code")), ["start"]);
+	});
+
+	it("names one once that blocks it, too", async (t) => {
+		const shop = epic(t, true, blocker(8));
+		shop.issues.get(7)!.blockedBy.nodes = [blocker(8)];
+		await shop.tick("code");
+		assert.equal(shop.item(7).note, "Waits for #8.");
 	});
 });
 

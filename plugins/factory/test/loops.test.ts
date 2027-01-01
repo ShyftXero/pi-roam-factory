@@ -33,6 +33,7 @@ describe("a new factory", () => {
 			const code = codeOf({ settings, steps, loops, ownLoops: [], repositories: [] });
 			assert.deepEqual(code, asShipped(code));
 			assert.equal(settings.merge, "ask");
+			assert.deepEqual([settings.heldLabels, settings.epicsWait], [["status:blocked"], true]);
 			assert.equal(loops.length, 3);
 		});
 	});

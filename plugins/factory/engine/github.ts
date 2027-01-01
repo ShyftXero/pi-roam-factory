@@ -123,14 +123,14 @@ export async function readLabelledIssues(
 			isTheirWord: await people.leftAsItIs(node),
 			reopenedAt: node.at("timelineItems", "nodes").list[0]?.at("createdAt").text ?? null,
 			blockedBy: openOnes(node.at("blockedBy", "nodes"), repository.name),
-			labels: node.at("labels", "nodes").list.map((each) => each.at("name").text),
 			subIssues: openOnes(node.at("subIssues", "nodes"), repository.name),
+			labels: node.at("labels", "nodes").list.map((each) => each.at("name").text),
 		});
 	}
 	return issues;
 }
 
-/** The open ones of those that block an issue. A `null` among them can't be read by this sign-in, and blocks nothing. */
+/** The open ones of those an issue waits for. A `null` among them can't be read by this sign-in, and blocks nothing. */
 function openOnes(blockers: Answer, repository: string): readonly string[] {
 	return blockers.list.flatMap(({ maybe: blocker }) => {
 		if (blocker?.at("state").text !== "OPEN") return [];

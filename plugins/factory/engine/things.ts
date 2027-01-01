@@ -76,10 +76,10 @@ export type Issue = {
 	readonly reopenedAt: string | null;
 	/** The open ones that GitHub says it is blocked by, as `#8` or `acme/bakery#8`. Left out: nobody looked. */
 	readonly blockedBy?: readonly string[];
-	/** The labels it carries. Left out: nobody looked. */
-	readonly labels?: readonly string[];
-	/** Its open sub-issues, as `#8` or `acme/bakery#8`: an epic waits for them as for a blocker. Left out: nobody looked. */
+	/** Its open sub-issues, in the same way. */
 	readonly subIssues?: readonly string[];
+	/** Left out: nobody looked. */
+	readonly labels?: readonly string[];
 };
 
 export type Pull = {

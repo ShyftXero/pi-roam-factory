@@ -2,8 +2,8 @@
 
 import type { Settings } from "./contract.ts";
 
-/** The labels a factory holds an issue back for until the default is changed. */
-export const DEFAULT_HELD_LABELS: string[] = ["status:blocked"];
+/** A factory from before there was such a list holds none (`tables.ts`). */
+const HELD_LABELS: string[] = ["status:blocked"];
 
 /**
  * The shipped settings. What only a person can know has none: the machine and folder, the repositories, the private
@@ -14,7 +14,8 @@ export const SHIPPED = {
 	tries: 2,
 	merge: "ask",
 	label: "factory",
-	heldLabels: DEFAULT_HELD_LABELS,
+	heldLabels: HELD_LABELS,
+	epicsWait: true,
 	keepDays: 3,
 	chatsHandOver: true,
 } as const satisfies Omit<Settings, "location" | "privateWords">;

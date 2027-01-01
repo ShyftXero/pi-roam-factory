@@ -117,13 +117,15 @@ function plainActs(change: ChangedByChat): readonly Act[] {
 		instructions,
 		tries,
 		label,
+		held_labels: heldLabels,
+		epics_wait: epicsWait,
 		keep_days: keepDays,
 		add_private_words: words,
 	} = change;
 	const acts: Act[] = [];
 	// The list first: a model that isn't offered finds its fallbacks there.
 	if (fallbacks) acts.push(["fallbacks", (its, own) => may(its.setFallbacks)({ models: fallbacks }, own)]);
-	const plain = { model, tries, label, keepDays, chatsHandOver: change.chats_hand_over };
+	const plain = { model, tries, label, heldLabels, epicsWait, keepDays, chatsHandOver: change.chats_hand_over };
 	const set = Object.fromEntries(Object.entries(plain).filter(([, value]) => value !== undefined));
 	if (Object.keys(set).length > 0)
 		acts.push([Object.keys(set).join(", "), (its, own) => may(its.changeSettings)(set, own)]);

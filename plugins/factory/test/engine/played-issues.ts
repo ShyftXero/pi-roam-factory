@@ -9,9 +9,14 @@ export function blocker(number: number, repository = "acme/shop"): PlayedBlocker
 	return { number, state: "OPEN", repository: { nameWithOwner: repository } };
 }
 
-/** Where the sign-in can't read a blocker, GitHub refuses that one alone and answers all else. */
-export function withRefusals(page: object, issues: readonly Pick<PlayedIssue, "blockedBy">[]): object {
-	const isRefused = issues.some(({ blockedBy }) => blockedBy.nodes.includes(null));
+/** One of the list, as GraphQL gives it. */
+export function listedIssue({ open: _open, labels, ...fields }: PlayedIssue) {
+	return { ...fields, labels: { nodes: labels.map((name) => ({ name })) } };
+}
+
+/** Where the sign-in can't read a blocker or a sub-issue, GitHub refuses that one alone and answers all else. */
+export function withRefusals(page: object, issues: readonly Pick<PlayedIssue, "blockedBy" | "subIssues">[]): object {
+	const isRefused = issues.some(({ blockedBy, subIssues }) => [...blockedBy.nodes, ...subIssues.nodes].includes(null));
 	return isRefused ? { ...page, errors: [{ type: "FORBIDDEN" }] } : page;
 }
 

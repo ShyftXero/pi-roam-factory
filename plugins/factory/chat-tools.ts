@@ -156,6 +156,7 @@ function configureTool() {
 			"(`null`: Pi's default) and `fallbacks`, all in order: `{ provider, model, thinking }` as " +
 			"`pi__providers__model_provider__models` lists them. `steps`: a model, effort or minutes for `default`, `code`, `review` " +
 			"or `ship`. `limits`: the most `agents` at once and the most `work` in flight, begun and not merged or closed yet, 0 for none. " +
+			"`held_labels`: no issue with one of them is begun, `[]` for none; `epics_wait`: nor one with open sub-issues. " +
 			"`instructions`: the whole text of a loop, `null` for the shipped one. What `ask_for` offers (merging, " +
 			"repositories, loops, the machine, GitHub accounts, apps) is asked for there. Taking private words off and letting " +
 			"chats work themselves again is the person's, on the page. Answers `{ text }`: what changed.",

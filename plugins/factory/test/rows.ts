@@ -79,6 +79,7 @@ export function factoryLine(change: Partial<FactoryLine> = {}): FactoryLine {
 		tries: 2,
 		merge: "ask",
 		label: "factory",
+		epicsWait: false,
 		keepDays: 3,
 		privateWords: ["Initech"],
 		chatsHandOver: true,

@@ -1,4 +1,4 @@
-// The settings of the whole factory that are one value each: the label, how long sessions are kept, whether chats hand
+// The settings of the whole factory that are one value each: the label, what holds an issue back, how long sessions are kept, whether chats hand
 // their work over, and the private words.
 
 import type { WorkspaceId } from "@earendil-works/pi-roam/v1";
@@ -8,6 +8,7 @@ import { lengthInWords } from "../shared/when.ts";
 import type { MayConfigure } from "./access.ts";
 import type { Settings } from "./contract.ts";
 import { HandOverRow } from "./hand-over-row.tsx";
+import { HoldRows } from "./held-labels-rows.tsx";
 import { IssueAppsRow } from "./issue-apps-row.tsx";
 import { messages } from "./messages.ts";
 import { PrivateWordsRow } from "./private-words.tsx";
@@ -34,6 +35,7 @@ export function GeneralRows({
 			<RowHeading>{t("general")}</RowHeading>
 			<RowList>
 				<LabelRow may={may} settings={settings} />
+				<HoldRows may={may} settings={settings} />
 				<IssueAppsRow apps={issueApps} may={may} />
 				<KeepRow may={may} settings={settings} />
 				<HandOverRow line={t("chatsHandOverLine")} may={may} on={settings.chatsHandOver} workspace={workspace} />
