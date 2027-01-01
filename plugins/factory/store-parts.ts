@@ -23,6 +23,7 @@ import { Pulse } from "../shared/pulse.ts";
 import { AdviceRows } from "./advice.ts";
 import type { FactoryId } from "./contract.ts";
 import { EngineInUse, type Reach } from "./engine-call.ts";
+import { IssueAppRows } from "./issue-app-tables.ts";
 import { Items } from "./item-tables.ts";
 import type * as jobs from "./jobs.ts";
 import { Looks } from "./schedule.ts";
@@ -110,6 +111,7 @@ function openTables(self: StoreSelf<PiRoamPrincipal>) {
 		questions: self.table(tables.Questions),
 		takenSteps: self.table(tables.TakenSteps),
 		scores: self.table(Scores),
+		issueApps: self.table(IssueAppRows),
 	};
 }
 
@@ -125,8 +127,9 @@ function everyRow({ factories, loops, repositories, loopRuns, items, sessions }:
 }
 
 /** The rows of one factory. */
-function rowsOfOne({ loops, repositories, loopRuns, tickets, questions }: Opened) {
+function rowsOfOne({ loops, repositories, loopRuns, tickets, questions, issueApps }: Opened) {
 	return {
+		issueAppsOf: async (tx: Tx, factory: FactoryId) => (await tx.get(issueApps, { factory }))?.apps ?? [],
 		questionsOf: (tx: Tx, factory: FactoryId) =>
 			all(tx.rows(questions, query(tables.Questions).where(ofFactory(factory)))),
 		loopsOf: (tx: Tx, factory: FactoryId) => all(tx.rows(loops, query(tables.Loops).where(ofFactory(factory)))),

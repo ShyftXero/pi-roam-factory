@@ -110,16 +110,19 @@ function openHeld({
 		ownLoops: self.liveQuery(others.of.of, { workspace }, { first: ROWS_MAX }),
 		steps: self.liveQuery(stepStore.set.of, one, { first: ROWS_MAX }),
 		skillSets: self.liveQuery(skillStore.sets.of, one, { first: ROWS_MAX }),
+		issueApps: self.liveQuery(store.issueApps.of, one, { first: 1 }),
 	};
 }
 
 /** What its pages show. */
 function stateOf(held: Held) {
-	const { factory, self, store, kept, loops, repositories, runs, works, asks, ownLoops, steps, skillSets } = held;
+	const { factory, self, store, kept, loops, repositories, runs, works, asks, ownLoops, steps, skillSets, issueApps } =
+		held;
 	const one = { factory };
 	return {
 		settings: () => self.derive([kept], ([{ rows }]) => rowOf(rows).settings),
 		skillSets: () => self.derive([skillSets], ([{ rows }]) => rows),
+		issueApps: () => self.derive([issueApps], ([{ rows }]) => rows[0] ?? []),
 		catalog: () => self.derive([kept], ([{ rows }]) => rowOf(rows).catalog),
 		pause: () => self.derive([kept], ([{ rows }]) => rowOf(rows).pause),
 		steps: () => self.derive([steps, kept], ([set, { rows }]) => stepsOf(set.rows, rowOf(rows).settings)),
@@ -255,6 +258,10 @@ function settingMembers({ factory, workspace, caller, store, stepStore, kept }: 
 				{ factory: store, steps: stepStore },
 				ctx,
 			),
+		setIssueApps: async ({ apps }, ctx) => {
+			if (caller.kind !== "person") throw forbidden("souliane.factory: a person chooses whose issues count");
+			return store.setIssueApps({ factory, apps }, ctx);
+		},
 		findRepositories: (ctx) => store.find({ factory }, ctx),
 		checkRepository: (args, ctx) => store.check({ factory, ...args }, ctx),
 		addRepository: async ({ repository, folder }, ctx) => {

@@ -80,6 +80,7 @@ export type State = {
 	board: WorkItem[];
 	steps: StepSettings[];
 	skillSets: SkillSet[];
+	issueApps: string[];
 };
 
 /** A factory of one repository with every loop on and nothing on the Board. */
@@ -96,6 +97,7 @@ export function state(over: Partial<State> = {}): State {
 		board: [],
 		steps: stepsOf([], SETTINGS),
 		skillSets: [],
+		issueApps: [],
 		...over,
 	};
 }
@@ -250,6 +252,7 @@ export async function shown(now: State, options: Options = {}): Promise<Shown> {
 					runs: () => values.runs.watch(self),
 					catalog: () => values.catalog.watch(self),
 					skillSets: () => standInValue(now.skillSets).watch(self),
+					issueApps: () => standInValue(now.issueApps).watch(self),
 					steps: () => standInValue(now.steps).watch(self),
 					figures: () => standInValue(now.figures ?? figuresOf(boardOf(thing), [], 0)).watch(self),
 					tickets: () => tickets.list(self, "tickets").value,

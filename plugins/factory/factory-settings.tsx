@@ -30,7 +30,15 @@ import { StartAppLine } from "./start-app.tsx";
 import { StepList } from "./step-settings.tsx";
 
 /** What the settings read. */
-export const SETTINGS_READ = ["settings", "loops", "repositories", "catalog", "steps", "skillSets"] as const;
+export const SETTINGS_READ = [
+	"settings",
+	"loops",
+	"repositories",
+	"catalog",
+	"steps",
+	"skillSets",
+	"issueApps",
+] as const;
 
 /** While they load. */
 const NO_LOOPS: LoopsHere = { loops: [] };
@@ -43,7 +51,7 @@ export function FactorySettings({
 }: ThingSettingsProps<typeof FactoryKind, typeof SETTINGS_READ>) {
 	const { t } = useMessages(messages);
 	const links = useLinks();
-	const { settings, loops, repositories, catalog, steps, skillSets } = held.data;
+	const { settings, loops, repositories, catalog, steps, skillSets, issueApps } = held.data;
 	const loaded = useLoopsAt(workspace);
 	const there = loaded ?? NO_LOOPS;
 	const own = { ...there, loops: there.loops.filter(({ loop }) => !isLookBackOfAnother(loop, thing)) };
@@ -58,7 +66,7 @@ export function FactorySettings({
 			<MergeRule may={may} repositories={repositories} rule={settings.merge} />
 			<StepList loops={loops} may={may} steps={steps} tries={settings.tries} workspace={workspace} />
 			<SkillSets may={may} sets={skillSets} />
-			<GeneralRows may={may} settings={settings} workspace={workspace} />
+			<GeneralRows issueApps={issueApps} may={may} settings={settings} workspace={workspace} />
 			{may === undefined || loaded === undefined ? null : (
 				<AsFiles may={may} now={now} own={own} workspace={workspace} />
 			)}

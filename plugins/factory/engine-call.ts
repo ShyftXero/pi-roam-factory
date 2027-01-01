@@ -114,6 +114,7 @@ export async function machineOf(
 export function engineSettings(
 	row: FactoryLine,
 	{ picturesOnGitHub }: Pick<RepositoryLine, "picturesOnGitHub">,
+	issueApps: readonly string[],
 ): Settings {
 	const { merge, label, tries, keepDays, privateWords } = row;
 	return {
@@ -122,6 +123,7 @@ export function engineSettings(
 		tries,
 		keepDays,
 		privateWords,
+		issueApps,
 		picturesOnGitHub: picturesOnGitHub ?? null,
 	};
 }

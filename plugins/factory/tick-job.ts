@@ -141,7 +141,7 @@ async function toTell(
 			loopIsOn: on.includes(loop) || byHand,
 			loopsOn: byHand && !on.includes(loop) ? [...on, loop] : on,
 			now: new Date(epochNow()).toISOString(),
-			settings: engineSettings(factory, repository),
+			settings: engineSettings(factory, repository, await rows.issueAppsOf(tx, at.factory)),
 			items: lines.map(({ item }) => item),
 			first: keysWith("first"),
 			onHold: keysWith("hold"),

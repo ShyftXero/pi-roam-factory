@@ -3,6 +3,7 @@
 import { and, eq, inArray, query } from "@earendil-works/pi-roam/v1";
 import type { FactoryId } from "./contract.ts";
 import { INSTRUCTIONS } from "./instructions.generated.ts";
+import { IssueAppRows } from "./issue-app-tables.ts";
 import { Items } from "./item-tables.ts";
 import { SETUP, SIGN_IN } from "./question-keys.ts";
 import {
@@ -36,6 +37,11 @@ function settingsReads({ self, rows }: Parts) {
 			rows.factories,
 			{ map: (row) => ({ settings: settingsOf(row), catalog: catalogOf(row), pause: pauseOf(row) }) },
 			{ one: ({ factory }: One) => query(tables.Factories).where(ofFactory(factory)) },
+		),
+		issueApps: self.queries(
+			rows.issueApps,
+			{ map: ({ apps }) => apps },
+			{ of: ({ factory }: One) => query(IssueAppRows).where(ofFactory(factory)) },
 		),
 		loops: self.queries(
 			rows.loops,

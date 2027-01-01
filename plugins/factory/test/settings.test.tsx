@@ -123,6 +123,18 @@ describe("the settings", () => {
 		);
 	});
 
+	it("name the apps whose issues count, one on each line, and take no other text", async () => {
+		const { page, sent } = await open(state({ issueApps: ["helper"] }));
+		await press(/^Apps whose issues count/);
+		const names = await field("One app on each line, such as my-app");
+		await page.user.type(names, "\nnot a name");
+		await page.screen.findByText(/^Write names as in the app's address/);
+		await page.user.clear(names);
+		await page.user.type(names, "helper\n@My-App[[bot]");
+		await press("Save");
+		await waitFor(() => assert.deepEqual(sent(), [["setIssueApps", { apps: ["helper", "my-app"] }]]));
+	});
+
 	it("save the label as it is left, never an empty one", async () => {
 		const { page, sent } = await open();
 		const label = await field("Label");

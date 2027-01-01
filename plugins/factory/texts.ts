@@ -229,6 +229,13 @@ export const pageTexts = {
 	chatsHandOver: "Chats here hand their work to Factory",
 	chatsHandOverLine:
 		"In this project, a chat's agent changes no code and runs no command: it writes tickets for the factory and watches over them.",
+	issueApps: "Apps whose issues count",
+	issueAppsLine: "Issues these GitHub Apps write are built without asking you first, as if you had written them.",
+	issueAppsNone: "None",
+	issueAppsField: "One app on each line, such as my-app",
+	issueAppsWarning:
+		"Whoever can make such an app write an issue with the label can put an agent to work. Its comments and pull requests stay a stranger's.",
+	issueAppsInvalid: "Write names as in the app's address on GitHub: letters, digits and single hyphens. At most 20.",
 	privateWords: "Private words",
 	privateWordsLine:
 		"Such as the names of clients: Factory keeps them out of what it pushes and posts in a public repository.",

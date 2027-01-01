@@ -161,6 +161,7 @@ export function told(scene: Scene, request: Parameters<typeof shop>[0], place: P
 			figures: figuresOf(rows, [], 0),
 			steps: stepsOf(STEPS, { ...SETTINGS, model: place.model }),
 			skillSets: [],
+			issueApps: [],
 		} satisfies EveryValue,
 		history: HISTORY,
 	};

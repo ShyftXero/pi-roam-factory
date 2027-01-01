@@ -36,6 +36,7 @@ const ANSWERS = {
 	addSkillSet: "nothing",
 	removeSkillSet: "nothing",
 	takeNewestSkills: "nothing",
+	setIssueApps: "nothing",
 	tryAgain: "nothing",
 	stop: "nothing",
 	status: "something",

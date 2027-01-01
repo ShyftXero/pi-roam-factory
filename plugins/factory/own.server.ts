@@ -41,6 +41,7 @@ import {
 	WorkItem,
 	WorkState,
 } from "./contract.ts";
+import { IssueApps } from "./issue-apps.ts";
 import { factoryPlugin } from "./plugin.ts";
 import { CheckedLooks, NewFaults } from "./reports.ts";
 import { Count } from "./score-tables.ts";
@@ -61,6 +62,9 @@ export const FactoryStore = factoryPlugin.local("store", {
 	members: {
 		/** One factory by its id. */
 		kept: queries(Kept, { one: obj(ONE) }),
+		/** The apps whose issues count; no row: nobody named any. */
+		issueApps: queries(IssueApps, { of: obj(ONE) }),
+		setIssueApps: method(obj({ ...ONE, apps: IssueApps })),
 		/** Its loops in their order. */
 		loops: queries(Loop, { of: obj(ONE) }),
 		/** Its repositories by name. */

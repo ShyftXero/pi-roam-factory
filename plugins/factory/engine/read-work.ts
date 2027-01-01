@@ -30,9 +30,14 @@ export type OnGitHub = {
 	readonly checks: readonly { readonly name: string; readonly outcome: string }[];
 };
 
-export async function readOnGitHub(run: RunProgram, repository: string, number: number): Promise<OnGitHub> {
+export async function readOnGitHub(
+	run: RunProgram,
+	repository: string,
+	number: number,
+	issueApps: readonly string[] = [],
+): Promise<OnGitHub> {
 	const at = `repos/${repository}`;
-	const people = new People(run, repository);
+	const people = new People(run, repository, issueApps);
 	const issue = await askRest(run, `${at}/issues/${number}`);
 	const isTrusted = await (issue.has("pull_request") ? people.wroteInRest(issue) : people.wroteIssueInRest(issue));
 	const comments = await askRestPages(run, `${at}/issues/${number}/comments?per_page=100`);

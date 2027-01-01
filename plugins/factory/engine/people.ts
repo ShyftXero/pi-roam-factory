@@ -4,18 +4,18 @@ import type { RunProgram } from "./run.ts";
 
 const TIED = ["OWNER", "MEMBER", "COLLABORATOR"];
 
-/** The GitHub App whose issues count as its owner's own, in the owner's repositories. Its changes and comments don't. */
-const ISSUE_APP = { login: "lotek-agent", owner: "ShyftXero" };
-
 /** Who may write to the repository, asked once per person. */
 export class People {
 	readonly #run: RunProgram;
 	readonly #repository: string;
+	readonly #issueApps: ReadonlySet<string>;
 	readonly #known = new Map<string, boolean>();
 
-	constructor(run: RunProgram, repository: string) {
+	/** `issueApps`: the apps whose issues count as those of somebody with write access. Nothing else they write does. */
+	constructor(run: RunProgram, repository: string, issueApps: readonly string[] = []) {
 		this.#run = run;
 		this.#repository = repository;
+		this.#issueApps = new Set(issueApps.map((name) => name.toLowerCase()));
 	}
 
 	/** Did somebody with write access write this? Only those GitHub ties to the repository are asked about. */
@@ -27,15 +27,15 @@ export class People {
 		return this.#asksOnce(account.at("login").text);
 	}
 
-	/** The same of an issue, which our own app may have written, too. */
+	/** The same of an issue, which one of the apps people named may have written, too. */
 	async wroteIssue(issue: Answer): Promise<boolean> {
-		return this.#isOurApp(issue.at("author")) || this.wrote(issue);
+		return this.#isIssueApp(issue.at("author")) || this.wrote(issue);
 	}
 
 	/** Was its text left by somebody with write access, or never touched since it was written? One nobody can name has none. */
 	async leftAsItIs(text: Answer): Promise<boolean> {
 		if (text.at("lastEditedAt").maybe === null) return true;
-		if (this.#isOurApp(text.at("editor"))) return true;
+		if (this.#isIssueApp(text.at("editor"))) return true;
 		const editor = text.at("editor").maybe;
 		return editor !== null && editor.at("__typename").text === "User" && this.#asksOnce(editor.at("login").text);
 	}
@@ -50,17 +50,17 @@ export class People {
 	/** `wroteIssue` of an issue as REST tells it, which puts `[bot]` behind the name of an app. */
 	async wroteIssueInRest(issue: Answer): Promise<boolean> {
 		const user = issue.at("user").maybe;
-		const isApp = user?.at("type").text === "Bot" && user.at("login").text === `${ISSUE_APP.login}[bot]`;
-		return (isApp && this.#isOurs()) || this.wroteInRest(issue);
+		const isApp = user?.at("type").text === "Bot" && this.#names(user.at("login").text.replace(/\[bot\]$/, ""));
+		return isApp || this.wroteInRest(issue);
 	}
 
-	#isOurApp(account: Answer): boolean {
+	#isIssueApp(account: Answer): boolean {
 		const app = account.maybe;
-		return app?.at("__typename").text === "Bot" && app.at("login").text === ISSUE_APP.login && this.#isOurs();
+		return app?.at("__typename").text === "Bot" && this.#names(app.at("login").text);
 	}
 
-	#isOurs(): boolean {
-		return this.#repository.startsWith(`${ISSUE_APP.owner}/`);
+	#names(app: string): boolean {
+		return this.#issueApps.has(app.toLowerCase());
 	}
 
 	async #asksOnce(login: string): Promise<boolean> {
