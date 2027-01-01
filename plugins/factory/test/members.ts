@@ -39,6 +39,7 @@ const ANSWERS = {
 	takeNewestSkills: "nothing",
 	setIssueApps: "nothing",
 	setAccounts: "nothing",
+	setLimits: "nothing",
 	tryAgain: "nothing",
 	stop: "nothing",
 	status: "something",

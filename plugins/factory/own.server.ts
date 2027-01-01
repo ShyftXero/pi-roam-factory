@@ -43,6 +43,7 @@ import {
 	WorkState,
 } from "./contract.ts";
 import { IssueApps } from "./issue-apps.ts";
+import { LIMITS_CHANGE, Limits } from "./limits.ts";
 import { factoryPlugin } from "./plugin.ts";
 import { CheckedLooks, NewFaults } from "./reports.ts";
 import { Count } from "./score-tables.ts";
@@ -66,6 +67,9 @@ export const FactoryStore = factoryPlugin.local("store", {
 		/** The apps whose issues count; no row: nobody named any. */
 		issueApps: queries(IssueApps, { of: obj(ONE) }),
 		setIssueApps: method(obj({ ...ONE, apps: IssueApps })),
+		/** How much it does at once; no row: what its machine carries. */
+		limits: queries(Limits, { of: obj(ONE) }),
+		setLimits: method(obj({ ...ONE, ...LIMITS_CHANGE })),
 		/** In whose names it writes on GitHub; no row: as the machine's sign-in alone. */
 		accounts: queries(Accounts, { of: obj(ONE) }),
 		/** Tries the accounts first. */

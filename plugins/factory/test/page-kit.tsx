@@ -1,6 +1,7 @@
 // A factory on page stand-ins: its state as the test sets it, its ticks for the reader, and the calls the page made.
 
 import { type Accounts, NO_ACCOUNTS } from "../accounts.ts";
+import { type Limits, NO_LIMITS } from "../limits.ts";
 import "../../shared/test/red-page.ts";
 import {
 	allow,
@@ -85,6 +86,7 @@ export type State = {
 	skillSets: SkillSet[];
 	issueApps: string[];
 	accounts: Accounts;
+	limits: Limits;
 };
 
 /** A factory of one repository with every loop on and nothing on the Board. */
@@ -104,6 +106,7 @@ export function state(over: Partial<State> = {}): State {
 		skillSets: [],
 		issueApps: [],
 		accounts: NO_ACCOUNTS,
+		limits: NO_LIMITS,
 		...over,
 	};
 }
@@ -260,6 +263,7 @@ export async function shown(now: State, options: Options = {}): Promise<Shown> {
 					skillSets: () => standInValue(now.skillSets).watch(self),
 					issueApps: () => standInValue(now.issueApps).watch(self),
 					accounts: () => standInValue(now.accounts).watch(self),
+					limits: () => standInValue(now.limits).watch(self),
 					steps: () => standInValue(now.steps).watch(self),
 					fallbacks: () => standInValue(now.fallbacks).watch(self),
 					figures: () => standInValue(now.figures ?? figuresOf(boardOf(thing), [], 0)).watch(self),

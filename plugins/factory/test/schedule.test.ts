@@ -263,6 +263,25 @@ describe("the sessions that find a place", () => {
 		assert.deepEqual([now.length, later.map(({ waits }) => waits)], [1, ["taken"]]);
 	});
 
+	it("are none once a limit is reached; at that of the work, reviews and the repair of a red branch go on", () => {
+		const rows = [
+			row("r1"),
+			row("r2", { task: "review" }),
+			row("r3", { branch: "factory/red-1a2b3c" }),
+			row("r4", { task: "ship" }),
+		];
+		const at = (limit: { readonly agents: boolean; readonly work: boolean }, all = rows) => {
+			const limits = new Map([[factory, limit]]);
+			const { now, later } = startable(all, [], [on("m1")], allOn, { ...FREE, limits });
+			return [now.map((each) => each.run), later.map(({ row: each, waits }) => `${each.run} ${waits}`)];
+		};
+		const agents = { agents: true, work: false };
+		const work = { agents: false, work: true };
+		assert.deepEqual(at(agents), [[], ["r4 agents", "r2 agents", "r1 agents", "r3 agents"]]);
+		assert.deepEqual(at(work), [["r4"], ["r2 busy", "r1 work", "r3 busy"]]);
+		assert.deepEqual(at(work, [rows[0]!, rows[2]!]), [["r3"], ["r1 work"]]);
+	});
+
 	it("are none of a loop that is off, but one a person ran by hand", () => {
 		const off = [{ factory, loop: "code", on: false }];
 		assert.deepEqual(chosen([row("r1"), row("r2", { byHand: true })], [], [on("m1")], off), ["r2"]);

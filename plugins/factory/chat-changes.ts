@@ -3,6 +3,7 @@
 import { arr, bool, lit, nul, obj, opt, type Static, union } from "@earendil-works/pi-roam/v1";
 import { ModelChoice } from "@earendil-works/pi-roam/v1/harness";
 import { Instruction, KeepDays, Label, LoopId, PrivateWords, RepositoryName, Tries } from "./contract.ts";
+import { LIMITS_CHANGE } from "./limits.ts";
 import { StepChange } from "./steps.ts";
 
 /** What a chat may change at once. Each left out stays. */
@@ -12,6 +13,7 @@ export const CHANGED_BY_CHAT = {
 	steps: opt(arr(StepChange, { max: 10 })),
 	instructions: opt(arr(obj({ loop: LoopId, text: union([Instruction, nul()]) }), { max: 10 })),
 	tries: opt(Tries),
+	limits: opt(obj(LIMITS_CHANGE)),
 	label: opt(Label),
 	keep_days: opt(KeepDays),
 	add_private_words: opt(PrivateWords),

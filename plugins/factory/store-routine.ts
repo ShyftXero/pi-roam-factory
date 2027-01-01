@@ -3,6 +3,7 @@
 // run there at once.
 
 import { type Ctx, epochNow, epochPlus, NO_TIME, type PiRoamPrincipal, type Tx } from "@earendil-works/pi-roam/v1";
+import { type AtLimit, atLimit } from "./at-limit.ts";
 import { cleanUp, putAwayDone, recheck } from "./end-jobs.ts";
 import { REPAIR_BRANCH_PREFIX } from "./engine/things.ts";
 import { machineOf } from "./engine-call.ts";
@@ -73,7 +74,9 @@ async function startSessions(parts: Parts, tx: Tx, rooms: ReadonlyMap<string, Ro
 	for (const each of failing) held.set(placeKey(each), await repairKeys(parts, tx, each));
 	const turns = await turnsOf(parts, tx, waiting);
 	const leader = await mendsMain(parts, tx, waiting, busy);
-	const starts = startable(waiting, busy, factories, await rows.everyLoop(tx), { full, held, turns, leader, now });
+	const limits = await limitsNow(parts, tx, waiting, busy);
+	const at = { full, held, limits, turns, leader, now };
+	const starts = startable(waiting, busy, factories, await rows.everyLoop(tx), at);
 	for (const { run, factory, name, key } of starts.now) {
 		tx.update(rows.sessions, { run }, { status: "working", madeAt: now });
 		tx.update(rows.items, { factory, name, key }, { waits: "" });
@@ -84,6 +87,25 @@ async function startSessions(parts: Parts, tx: Tx, rooms: ReadonlyMap<string, Ro
 		const item = await tx.get(rows.items, { factory, name, key });
 		if (item?.waits !== waits || item.busy !== busy) tx.update(rows.items, { factory, name, key }, { waits, busy });
 	}
+}
+
+/** Which limits are reached now, of the factories with a session that waits. */
+async function limitsNow(
+	{ rows }: Parts,
+	tx: Tx,
+	waiting: readonly SessionLine[],
+	busy: readonly SessionLine[],
+): Promise<ReadonlyMap<string, AtLimit>> {
+	const reached = new Map<string, AtLimit>();
+	for (const factory of new Set(waiting.map((row) => row.factory))) {
+		const limits = await rows.limitsOf(tx, factory);
+		const its = <Row extends { readonly factory: string }>(all: readonly Row[]) =>
+			all.filter((row) => row.factory === factory);
+		// Its work is read only where it counts: there may be much of it.
+		const items = limits.work > 0 ? its(await rows.everyItem(tx)) : [];
+		reached.set(factory, atLimit(limits, its(busy), items));
+	}
+	return reached;
 }
 
 /** The session that comes first since it repairs a red default branch: nothing is merged there until that is done. */

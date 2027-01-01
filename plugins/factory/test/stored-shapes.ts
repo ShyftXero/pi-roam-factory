@@ -7,6 +7,7 @@ import * as contract from "../contract.ts";
 import { IssueAppRows } from "../issue-app-tables.ts";
 import * as items from "../item-tables.ts";
 import * as jobs from "../jobs.ts";
+import { LimitRows } from "../limit-tables.ts";
 import { Pictures } from "../picture-store.ts";
 import { FactoryPlace } from "../place.ts";
 import * as question from "../question.ts";
@@ -34,6 +35,7 @@ export const shapes = () =>
 		{
 			IssueAppRows,
 			AccountRows,
+			LimitRows,
 			FallbackRows,
 			SkillSets,
 			Pictures,

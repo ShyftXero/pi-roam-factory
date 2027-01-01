@@ -76,6 +76,8 @@ const WAIT_WORDS = {
 	off: "waitsOff",
 	setup: "waitsSetup",
 	hold: "waitsHold",
+	agents: "waitsAgents",
+	work: "waitsWork",
 } as const satisfies Record<Exclude<WorkItem["waits"], "busy" | null>, Word>;
 
 /** Why a line is where it is: what its session waits for, else the engine's own sentence. */

@@ -6,6 +6,7 @@ import type { FactoryId } from "./contract.ts";
 import { INSTRUCTIONS } from "./instructions.generated.ts";
 import { IssueAppRows } from "./issue-app-tables.ts";
 import { Items } from "./item-tables.ts";
+import { LimitRows } from "./limit-tables.ts";
 import { SETUP, SIGN_IN } from "./question-keys.ts";
 import {
 	boardLine,
@@ -43,6 +44,11 @@ function settingsReads({ self, rows }: Parts) {
 			rows.issueApps,
 			{ map: ({ apps }) => apps },
 			{ of: ({ factory }: One) => query(IssueAppRows).where(ofFactory(factory)) },
+		),
+		limits: self.queries(
+			rows.limits,
+			{ map: ({ agents, work }) => ({ agents, work }) },
+			{ of: ({ factory }: One) => query(LimitRows).where(ofFactory(factory)) },
 		),
 		accounts: self.queries(
 			rows.accounts,

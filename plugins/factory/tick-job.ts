@@ -166,13 +166,13 @@ function cardAnswer({ key, card, answer, words, status }: QuestionLine): readonl
 	return [{ key, card, answer, ...(words === "" ? {} : { words }), ...(isLate ? { isLate } : {}) }];
 }
 
-/** The sessions that start once there is room: not those that are off, on hold or held up by their setup. */
+/** The sessions that start once there is room: not those that are off, on hold or held up by their setup or a limit. */
 async function startingSoon(rows: Parts["rows"], tx: Tx): Promise<readonly SessionLine[]> {
 	const soon: SessionLine[] = [];
 	for (const row of await rows.sessionsThat(tx, "waiting")) {
 		const { factory, name, key } = row;
 		const waits = (await tx.get(rows.items, { factory, name, key }))?.waits;
-		if (waits !== "off" && waits !== "hold" && waits !== "setup") soon.push(row);
+		if (waits !== "off" && waits !== "hold" && waits !== "setup" && waits !== "work") soon.push(row);
 	}
 	return soon;
 }

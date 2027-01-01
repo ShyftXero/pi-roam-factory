@@ -60,6 +60,7 @@ async function textOf(factory: FactoryId, its: Held, own: Own): Promise<string> 
 		fallbacks: await now(its.fallbacks),
 		accounts: Object.fromEntries(ROLES.map((role) => [role, accounts[role].map(lineOf)])),
 		issue_apps: await now(its.issueApps),
+		limits: await now(its.limits),
 		pause: await now(its.pause),
 		loops: (await now(its.loops)).map(({ loop, on, shipped, instruction }) => ({ loop, on, shipped, instruction })),
 		skill_sets: await now(its.skillSets),
@@ -126,6 +127,8 @@ function plainActs(change: ChangedByChat): readonly Act[] {
 	const set = Object.fromEntries(Object.entries(plain).filter(([, value]) => value !== undefined));
 	if (Object.keys(set).length > 0)
 		acts.push([Object.keys(set).join(", "), (its, own) => may(its.changeSettings)(set, own)]);
+	const { limits } = change;
+	if (limits) acts.push(["limits", (its, own) => may(its.setLimits)(limits, own)]);
 	if (words) acts.push(["private words", (its, own) => addWords(its, words, own)]);
 	for (const step of steps ?? []) acts.push([`step ${step.step}`, (its, own) => may(its.changeStep)(step, own)]);
 	for (const { loop, text } of instructions ?? [])

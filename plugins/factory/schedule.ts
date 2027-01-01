@@ -3,8 +3,10 @@
 
 import { compareText, type EpochMs, epochPlus, equal, NO_TIME, NO_WORKSPACE } from "@earendil-works/pi-roam/v1";
 import { pauseAfter } from "../shared/pause-after.ts";
+import type { AtLimit } from "./at-limit.ts";
 import type { Glance } from "./engine/glance.ts";
 import { type Loop, loopOf, type Task } from "./engine/shapes.ts";
+import { REPAIR_BRANCH_PREFIX } from "./engine/things.ts";
 import { INSTRUCTIONS } from "./instructions.generated.ts";
 import type { ItemLine } from "./item-tables.ts";
 import { type Agent, NEW_AGENT, type Room, type UnderWay, unfilled, type Waiting } from "./room.ts";
@@ -148,7 +150,7 @@ export function isShippedTask(task: string): boolean {
 }
 
 /** What a waiting session waits for (`ItemLine.waits`). */
-export type WaitsFor = "place" | "taken" | "off" | "busy" | "setup" | "hold";
+export type WaitsFor = "place" | "taken" | "off" | "busy" | "setup" | "hold" | "agents" | "work";
 
 /** The waiting sessions that start now, and what every other one waits for. */
 export type Starts = {
@@ -168,6 +170,8 @@ export type Starts = {
 export type Circumstances = {
 	readonly full: ReadonlyMap<string, string>;
 	readonly held: ReadonlyMap<string, ReadonlySet<string>>;
+	/** The factories that have a limit, with which of it is reached. */
+	readonly limits?: ReadonlyMap<string, AtLimit>;
 	/** By session: what a person said about the turn of its work, where they did. */
 	readonly turns: ReadonlyMap<string, ItemLine["turn"]>;
 	/** The session that repairs a red default branch and comes before all others (`leaderOf`), if one waits. */
@@ -248,7 +252,7 @@ export type AtWork = Pick<SessionLine, "name" | "key" | "branch">;
  * The waiting sessions that start now: the repair of a red default branch that leads, what a person wants first, then
  * repairs, then reviews, then new work, the oldest first in each. A machine gets one of them now, since the next waits
  * until that one shows in its figures. No two are at one piece of work or branch. One waits while its factory pauses or
- * its machine is full (`full`), one on hold until that is taken back, and one of a loop that is off until it is on, unless
+ * its machine is full (`full`) or a limit is reached (`limits`), one on hold until that is taken back, and one of a loop that is off until it is on, unless
  * a person ran it by hand.
  */
 export function startable(
@@ -256,7 +260,7 @@ export function startable(
 	atWork: readonly AtWork[],
 	factories: readonly Pick<FactoryLine, "factory" | "location" | "pausedUntil">[],
 	loops: readonly Pick<LoopLine, "factory" | "loop" | "on">[],
-	{ full, held, turns, leader, now }: Circumstances,
+	{ full, held, limits, turns, leader, now }: Circumstances,
 ): Starts {
 	const known = new Map(factories.map((each) => [each.factory, each]));
 	const on = new Set(loops.filter((loop) => loop.on).map(({ factory, loop }) => `${factory} ${loop}`));
@@ -271,7 +275,8 @@ export function startable(
 		if (mayNot !== undefined) return mayNot;
 		if (isTaken(row, [...atWork, ...chosen])) return "taken";
 		if (!isRunning(row)) return "place";
-		return full.has(row.factory) || started.has(machineOf(row)) ? "busy" : undefined;
+		const isFull = full.has(row.factory) || started.has(machineOf(row));
+		return limitOf(row, limits) ?? (isFull ? "busy" : undefined);
 	};
 	for (const row of inOrder(waiting, turns, leader)) {
 		const waits = waitsFor(row);
@@ -281,6 +286,14 @@ export function startable(
 		} else later.push({ row, waits, busy: waits === "busy" ? (full.get(row.factory) ?? NEW_AGENT) : "" });
 	}
 	return { now: chosen, later };
+}
+
+/** The limit that keeps it from starting. The repair of a red default branch begins all the same: nothing is merged before. */
+function limitOf({ factory, task, branch }: SessionLine, limits: Circumstances["limits"]): WaitsFor | undefined {
+	const at = limits?.get(factory);
+	if (at?.agents) return "agents";
+	const isRepairOfMain = branch?.startsWith(REPAIR_BRANCH_PREFIX) === true;
+	return at?.work && task === "code" && !isRepairOfMain ? "work" : undefined;
 }
 
 /** Whether another agent is at this piece of work already, or on its branch. */

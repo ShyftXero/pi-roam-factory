@@ -62,7 +62,9 @@ export const FirstItems = factoryPlugin.table("items", {
 		review: SessionId,
 		request: str<RequestId>(),
 		/** What its session waits for: a free place, or a person's answer in it. */
-		waits: str<"" | "place" | "taken" | "off" | "busy" | "setup" | "skills" | "answer" | "hold">(),
+		waits: str<
+			"" | "place" | "taken" | "off" | "busy" | "setup" | "skills" | "answer" | "hold" | "agents" | "work"
+		>(),
 	},
 	key: ["factory", "name", "key"],
 	indexes: { by_since: ["factory", "since", "name", "key"] },

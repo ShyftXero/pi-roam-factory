@@ -22,6 +22,7 @@ import { AsFiles } from "./code-rows.tsx";
 import type { FactoryKind, Settings } from "./contract.ts";
 import { FallbackModels } from "./fallback-models.tsx";
 import { GeneralRows } from "./general-rows.tsx";
+import { LimitRows } from "./limit-rows.tsx";
 import look from "./look.module.css";
 import { isLookBackOfAnother } from "./look-back-id.ts";
 import { MergeRule } from "./merge-rule.tsx";
@@ -42,6 +43,7 @@ export const SETTINGS_READ = [
 	"skillSets",
 	"issueApps",
 	"accounts",
+	"limits",
 ] as const;
 
 /** While they load. */
@@ -55,7 +57,8 @@ export function FactorySettings({
 }: ThingSettingsProps<typeof FactoryKind, typeof SETTINGS_READ>) {
 	const { t } = useMessages(messages);
 	const links = useLinks();
-	const { settings, loops, repositories, catalog, steps, fallbacks, skillSets, issueApps, accounts } = held.data;
+	const { settings, loops, repositories, catalog, steps, fallbacks, skillSets, issueApps, accounts, limits } =
+		held.data;
 	const loaded = useLoopsAt(workspace);
 	const there = loaded ?? NO_LOOPS;
 	const own = { ...there, loops: there.loops.filter(({ loop }) => !isLookBackOfAnother(loop, thing)) };
@@ -71,6 +74,7 @@ export function FactorySettings({
 			<MergeRule may={may} repositories={repositories} rule={settings.merge} />
 			<StepList loops={loops} may={may} steps={steps} tries={settings.tries} workspace={workspace} />
 			<SkillSets may={may} sets={skillSets} />
+			<LimitRows limits={limits} may={may} />
 			<AccountsRows accounts={accounts} may={may} />
 			<GeneralRows issueApps={issueApps} may={may} settings={settings} workspace={workspace} />
 			{may === undefined || loaded === undefined ? null : (

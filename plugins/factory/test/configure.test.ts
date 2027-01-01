@@ -45,16 +45,18 @@ describe("a chat", () => {
 			steps: [{ step: "review", minutes: 60 }],
 			instructions: [{ loop: "review", text: "Look twice." }],
 			tries: 3,
+			limits: { agents: 4 },
 			add_private_words: ["secret"],
 			check_repositories: true,
 		});
 		assert.match(
 			said,
-			/Changed: fallbacks, model, tries, private words, step review, instruction of review, checks\./,
+			/Changed: fallbacks, model, tries, limits, private words, step review, instruction of review, checks\./,
 		);
 		const is = await now(factory);
 		assert.deepEqual([is.settings.model, is.settings.tries, is.fallbacks], [model, 3, [second]]);
 		assert.deepEqual(is.settings.privateWords, ["mine", "secret"]);
+		assert.match(await hears("settings", {}), /agents\D{1,6}4,\W*work\D{1,6}0/);
 		assert.equal(is.steps.find(({ step }) => step === "review")?.minutes, 60);
 		assert.equal(is.loops.find(({ loop }) => loop === "review")?.instruction, "Look twice.");
 		const read = await hears("settings", {});

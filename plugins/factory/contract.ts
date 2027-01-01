@@ -35,6 +35,7 @@ import { LocationOrNull, ModelChoiceOrNull } from "@earendil-works/pi-roam/v1/se
 import { accountMethods, accountState } from "./accounts.ts";
 import { STATES, WORK_KINDS } from "./engine/shapes.ts";
 import { issueAppMethods, issueAppState } from "./issue-apps.ts";
+import { limitMethods, limitState } from "./limits.ts";
 import { messages } from "./messages.ts";
 import { pictureMethods, SeenPages } from "./pictures.ts";
 import { factoryPlugin } from "./plugin.ts";
@@ -343,7 +344,7 @@ export type FactorySummary = Static<typeof FactorySummary.schema>;
 
 /** The factory: its repositories, the loops that work on them, its tickets and its board. A new one has every loop off. */
 export const FactoryKind = factoryPlugin.thing("factory", {
-	version: 21,
+	version: 22,
 	make: { atLeast: editor, for: "people" },
 	input: NewFactory,
 	summary: FactorySummary,
@@ -370,6 +371,7 @@ export const FactoryKind = factoryPlugin.thing("factory", {
 		...skillState,
 		...issueAppState,
 		...accountState,
+		...limitState,
 	},
 	methods: {
 		/** Switches the loops on that the preset names, and every other one off. */
@@ -412,6 +414,7 @@ export const FactoryKind = factoryPlugin.thing("factory", {
 		...skillMethods,
 		...issueAppMethods,
 		...accountMethods,
+		...limitMethods,
 		...pictureMethods,
 	},
 	ticks: {
@@ -433,6 +436,7 @@ export const FactoryKind = factoryPlugin.thing("factory", {
 				"skillSets",
 				"issueApps",
 				"accounts",
+				"limits",
 				"figures",
 				"picture",
 			],
@@ -478,6 +482,7 @@ export const FactoryKind = factoryPlugin.thing("factory", {
 				"takeNewestSkills",
 				"setIssueApps",
 				"setAccounts",
+				"setLimits",
 			],
 			atLeast: editor,
 		},

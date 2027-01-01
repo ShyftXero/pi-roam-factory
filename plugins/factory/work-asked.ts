@@ -17,10 +17,13 @@ export type WorkAsked = Static<typeof WorkAsked>;
 
 /**
  * What a piece of work's session waits for: a free place among the agents, another agent to leave the same work or
- * branch, its loop to be switched on, the machine to have room, a person's answer in the session
+ * branch, its loop to be switched on, fewer agents at work or less work begun than the settings allow at most, the machine to have room, a person's answer in the session
  * (its own question, not one of `WorkItem.request`), or that somebody lets it go on; `null`: nothing.
  */
-export const Waits = union([oneOf("place", "taken", "off", "busy", "setup", "answer", "hold"), nul()]);
+export const Waits = union([
+	oneOf("place", "taken", "off", "busy", "setup", "answer", "hold", "agents", "work"),
+	nul(),
+]);
 
 /** Why the whole factory stands still, such as an allowance that is used up, and until when, if that is known. */
 export const Pause = obj({ text: str(), until: union([EpochMs, nul()]) });

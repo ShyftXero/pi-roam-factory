@@ -51,7 +51,7 @@ async function change<T>(
 /** The making of a factory, its end, and its settings. */
 export function factoryChanges(
 	parts: Parts,
-): Pick<Members, "make" | "forget" | "change" | "setIssueApps" | "setAccounts" | "placed" | "places"> {
+): Pick<Members, "make" | "forget" | "change" | "setIssueApps" | "setAccounts" | "setLimits" | "placed" | "places"> {
 	const { rows, tx } = parts;
 	return {
 		make: (given, ctx) => tx((own) => made(parts, own, given), ctx),
@@ -61,6 +61,17 @@ export function factoryChanges(
 			change(parts, factory, (own, row) => changed(parts, own, row, { ...rest, ...moved }), ctx),
 		setIssueApps: ({ factory, apps }, ctx) =>
 			change(parts, factory, (own) => issueAppsSet(parts, own, factory, apps), ctx),
+		setLimits: ({ factory, ...given }, ctx) =>
+			change(
+				parts,
+				factory,
+				async (own) => {
+					const { agents, work } = { ...(await rows.limitsOf(own, factory)), ...given };
+					own.put(rows.limits, { factory, agents, work });
+					return null;
+				},
+				ctx,
+			),
 		setAccounts: async ({ factory, role, accounts }, ctx) => {
 			const row = await tx((own) => own.get(rows.factories, { factory }), ctx);
 			if (row === undefined) throw refused("factoryGone");
@@ -121,6 +132,7 @@ async function forgotten(parts: Parts, tx: Tx, factory: FactoryId): Promise<null
 	await forgetScores(tx, rows.scores, factory);
 	tx.delete(rows.issueApps, { factory });
 	tx.delete(rows.accounts, { factory });
+	tx.delete(rows.limits, { factory });
 	tx.delete(rows.factories, { factory });
 	return null;
 }

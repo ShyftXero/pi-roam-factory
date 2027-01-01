@@ -121,6 +121,8 @@ export const pageTexts = {
 	waitsTaken: "Another agent is at this work or on its branch: this goes on after that.",
 	waitsOff: "Its loop is off: switch it on, and this goes on.",
 	waitsBusy: (full: string) => `The machine is busy (${full}): this goes on when there is room.`,
+	waitsAgents: "As many agents work as the settings allow: this goes on when one of them is done.",
+	waitsWork: "As much work is in flight as the settings allow: this begins when something is merged or closed.",
 	waitsHold: "On hold, until somebody lets it go on.",
 	waitsSetup: "The setup of its repository fails: see the question in the Inbox.",
 	answer: "Answer",
@@ -242,6 +244,14 @@ export const pageTexts = {
 	chatsHandOver: "Chats here hand their work to Factory",
 	chatsHandOverLine:
 		"In this project, a chat's agent changes no code and runs no command: it writes tickets for the factory and watches over them.",
+	limits: "At the same time",
+	limitAgents: "Agents at once",
+	limitAgentsLine: "The most that work at the same time. Repairs come first, then reviews, then new work.",
+	limitAgentsNone: "As many as the machine carries",
+	limitWork: "Work in flight",
+	limitWorkLine:
+		"The most issues and tickets that are begun and not merged or closed yet. At that number nothing new begins; reviews and repairs go on.",
+	limitWorkNone: "No limit",
 	accounts: "Accounts on GitHub",
 	accountsLine:
 		"In whose name Factory writes there. The next account steps in where GitHub refuses one. It reads with the machine's own sign-in.",

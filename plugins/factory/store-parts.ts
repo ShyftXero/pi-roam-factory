@@ -27,6 +27,8 @@ import { EngineInUse, type Reach } from "./engine-call.ts";
 import { IssueAppRows } from "./issue-app-tables.ts";
 import { Items } from "./item-tables.ts";
 import type * as jobs from "./jobs.ts";
+import { LimitRows } from "./limit-tables.ts";
+import { type Limits, NO_LIMITS } from "./limits.ts";
 import { Looks } from "./schedule.ts";
 import { Scores } from "./score-tables.ts";
 import * as tables from "./tables.ts";
@@ -114,6 +116,7 @@ function openTables(self: StoreSelf<PiRoamPrincipal>) {
 		scores: self.table(Scores),
 		issueApps: self.table(IssueAppRows),
 		accounts: self.table(AccountRows),
+		limits: self.table(LimitRows),
 	};
 }
 
@@ -129,10 +132,11 @@ function everyRow({ factories, loops, repositories, loopRuns, items, sessions }:
 }
 
 /** The rows of one factory. */
-function rowsOfOne({ loops, repositories, loopRuns, tickets, questions, issueApps, accounts }: Opened) {
+function rowsOfOne({ loops, repositories, loopRuns, tickets, questions, issueApps, accounts, limits }: Opened) {
 	return {
 		issueAppsOf: async (tx: Tx, factory: FactoryId) => (await tx.get(issueApps, { factory }))?.apps ?? [],
 		accountsOf: async (tx: Tx, factory: FactoryId) => (await tx.get(accounts, { factory }))?.accounts,
+		limitsOf: async (tx: Tx, factory: FactoryId): Promise<Limits> => (await tx.get(limits, { factory })) ?? NO_LIMITS,
 		questionsOf: (tx: Tx, factory: FactoryId) =>
 			all(tx.rows(questions, query(tables.Questions).where(ofFactory(factory)))),
 		loopsOf: (tx: Tx, factory: FactoryId) => all(tx.rows(loops, query(tables.Loops).where(ofFactory(factory)))),

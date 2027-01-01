@@ -22,6 +22,7 @@ import { startFolder, usable } from "../shared/machine-use.ts";
 import { NO_ACCOUNTS } from "./accounts.ts";
 import { type FactoryId, FactoryKind, LOOPS, PRESETS } from "./contract.ts";
 import { figuresOf } from "./figures.ts";
+import { NO_LIMITS } from "./limits.ts";
 import { isLookBackOfAnother, lookBackOf } from "./look-back-id.ts";
 import { wake } from "./model-plan.ts";
 import { mustHaveModels } from "./no-session.ts";
@@ -114,6 +115,7 @@ function openHeld({
 		fallbacks: self.liveQuery(stepStore.fallbacks.of, one, { first: 1 }),
 		skillSets: self.liveQuery(skillStore.sets.of, one, { first: ROWS_MAX }),
 		issueApps: self.liveQuery(store.issueApps.of, one, { first: 1 }),
+		limits: self.liveQuery(store.limits.of, one, { first: 1 }),
 		accounts: self.liveQuery(store.accounts.of, one, { first: 1 }),
 	};
 }
@@ -136,12 +138,14 @@ function stateOf(held: Held) {
 		skillSets,
 		issueApps,
 		accounts,
+		limits,
 	} = held;
 	const one = { factory };
 	return {
 		settings: () => self.derive([kept], ([{ rows }]) => rowOf(rows).settings),
 		skillSets: () => self.derive([skillSets], ([{ rows }]) => rows),
 		issueApps: () => self.derive([issueApps], ([{ rows }]) => rows[0] ?? []),
+		limits: () => self.derive([limits], ([{ rows }]) => rows[0] ?? NO_LIMITS),
 		accounts: () => self.derive([accounts], ([{ rows }]) => rows[0] ?? NO_ACCOUNTS),
 		catalog: () => self.derive([kept], ([{ rows }]) => rowOf(rows).catalog),
 		pause: () => self.derive([kept], ([{ rows }]) => rowOf(rows).pause),
@@ -295,6 +299,7 @@ function settingMembers({ factory, workspace, caller, store, stepStore, kept, fa
 			if (caller.kind !== "person") throw forbidden("souliane.factory: a person chooses whose issues count");
 			return store.setIssueApps({ factory, apps }, ctx);
 		},
+		setLimits: (change, ctx) => store.setLimits({ factory, ...change }, ctx),
 		setAccounts: async (asked, ctx) => {
 			if (caller.kind !== "person") throw forbidden("souliane.factory: a person chooses the accounts");
 			return store.setAccounts({ factory, ...asked }, ctx);
