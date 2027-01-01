@@ -166,6 +166,10 @@ So this file, read in, gives every review an hour at most, and changes nothing e
 { "format": "souliane.factory", "version": 1, "steps": { "review": { "minutes": 60 } } }
 ```
 
+`settings.heldLabels` is a list of labels that hold an issue back, such as `status:blocked`: while an issue carries one,
+no agent begins it (see [what you give it](work.md#an-issue)). A new factory holds `status:blocked`; set it to `[]` to
+hold nothing.
+
 A file from an earlier version may name sets of skills and the skills of a step. They are left out, and it says so.
 
 The machine, the folders, every sign-in and the list of your private words stay out. The names of the repositories go in

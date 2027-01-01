@@ -119,6 +119,8 @@ export async function readLabelledIssues(
 			isTheirWord: await people.leftAsItIs(node),
 			reopenedAt: node.at("timelineItems", "nodes").list[0]?.at("createdAt").text ?? null,
 			blockedBy: openOnes(node.at("blockedBy", "nodes"), repository.name),
+			labels: node.at("labels", "nodes").list.map((each) => each.at("name").text),
+			subIssues: openOnes(node.at("subIssues", "nodes"), repository.name),
 		});
 	}
 	return issues;
