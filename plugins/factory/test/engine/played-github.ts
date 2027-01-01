@@ -38,6 +38,8 @@ export type PlayedIssue = Written &
 		timelineItems: { nodes: { createdAt: string }[] };
 		/** `null`: one that the sign-in can't read. */
 		blockedBy: { nodes: (PlayedBlocker | null)[] };
+		/** The open sub-issues of an epic. */
+		subIssues: { nodes: (PlayedBlocker | null)[] };
 	};
 
 export type PlayedReview = Written & { state: string; commit: { oid: string } | null; submittedAt: string };
@@ -195,6 +197,7 @@ export class PlayedGitHub {
 			lastEditedAt: null,
 			timelineItems: { nodes: [] },
 			blockedBy: { nodes: [] },
+			subIssues: { nodes: [] },
 			...values,
 		};
 		this.issues.set(number, issue);
@@ -332,7 +335,9 @@ export class PlayedGitHub {
 		}
 		if (question.includes("issues(states: OPEN")) {
 			const wanted = (issue: PlayedIssue) => issue.open && issue.labels.includes(given.label ?? "");
-			const issues = [...this.issues.values()].filter(wanted).map(({ labels, open, ...fields }) => fields);
+			const issues = [...this.issues.values()]
+				.filter(wanted)
+				.map(({ open, labels, ...fields }) => ({ ...fields, labels: nodes(...labels.map((name) => ({ name }))) }));
 			return withRefusals(pageOf("issues", issues, { after: given.after, size }), issues);
 		}
 		const pulls = [...this.pulls.values()].filter((pull) => pull.ended === null);

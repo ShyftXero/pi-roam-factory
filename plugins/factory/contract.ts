@@ -76,6 +76,8 @@ export const Tries = int({ min: 1, max: 5 });
 export const Label = str({ min: 1, max: 50 });
 export const KeepDays = int({ min: 0, max: 365 });
 export const PrivateWords = arr(str({ min: 1, max: 100 }), { max: 200 });
+/** Labels that hold an issue back: while it carries one, the factory does not begin it. */
+export const HeldLabels = arr(Label, { max: 50 });
 /** What an agent is told. */
 export const Instruction = str({ min: 1, max: 20_000 });
 
@@ -90,6 +92,8 @@ export const Settings = obj({
 	merge: MergeRule,
 	/** The label of the issues the factory builds. */
 	label: Label,
+	/** Labels that hold an issue back, such as `status:blocked`: while it carries one, no agent begins it. */
+	heldLabels: HeldLabels,
 	/** How many days the sessions of finished work are kept before they are deleted for good; 0: not at all. */
 	keepDays: KeepDays,
 	/** Words kept out of what is pushed and posted in a public repository, such as the names of clients. */
@@ -108,6 +112,7 @@ export const SettingsChange = obj({
 	tries: opt(Tries),
 	merge: opt(MergeRule),
 	label: opt(Label),
+	heldLabels: opt(HeldLabels),
 	keepDays: opt(KeepDays),
 	privateWords: opt(PrivateWords),
 	chatsHandOver: opt(bool()),

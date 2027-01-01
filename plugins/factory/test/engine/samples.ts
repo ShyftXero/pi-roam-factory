@@ -58,6 +58,7 @@ export const ITEM: Item = {
 export const SETTINGS: Settings = {
 	merge: "ask",
 	label: "factory",
+	heldLabels: [],
 	tries: 2,
 	picturesOnGitHub: true,
 	keepDays: 3,

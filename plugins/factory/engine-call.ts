@@ -23,6 +23,7 @@ import type { EngineFailure } from "./engine-kept.ts";
 import { factoryPlugin } from "./plugin.ts";
 import { programsOn } from "./programs.ts";
 import { roomOf } from "./room.ts";
+import { DEFAULT_HELD_LABELS } from "./shipped.ts";
 import type { FactoryLine, RepositoryLine } from "./tables.ts";
 import { NO_PLACE } from "./texts.ts";
 
@@ -126,6 +127,7 @@ export function engineSettings(
 	return {
 		merge,
 		label,
+		heldLabels: row.heldLabels ?? DEFAULT_HELD_LABELS,
 		tries,
 		keepDays,
 		privateWords,

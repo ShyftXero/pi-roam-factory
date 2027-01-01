@@ -185,8 +185,11 @@ function anOutsiderWroteItAndACardMayCome(about: Case): boolean {
 }
 
 /** The open issues that GitHub's own field names; no word of a text counts. */
-export function blockersOf({ thing }: Case): readonly string[] {
-	return thing === null || isPull(thing) ? [] : (thing.blockedBy ?? []);
+export function blockersOf({ thing, settings }: Case): readonly string[] {
+	if (thing === null || isPull(thing)) return [];
+	// A held label holds it like a blocker, and an open sub-issue does too, so an epic waits for its children.
+	const held = (thing.labels ?? []).filter((label) => settings.heldLabels.includes(label));
+	return [...(thing.blockedBy ?? []), ...(thing.subIssues ?? []), ...held];
 }
 
 export function nothingBlocksItAndAnOutsiderWroteItAndACardMayCome(about: Case): boolean {

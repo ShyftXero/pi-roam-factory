@@ -30,6 +30,7 @@ export const SETTINGS: Settings = {
 	tries: 2,
 	merge: "ask",
 	label: "factory",
+	heldLabels: [],
 	keepDays: 3,
 	privateWords: [],
 	chatsHandOver: true,
