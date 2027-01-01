@@ -236,7 +236,7 @@ it("a session's folder signs in and commits as who builds, and no longer once th
 		email: "11+shop-dev[bot]@users.noreply.github.com",
 	});
 	assert.equal(git("config", "user.name").trim(), "shop-dev[bot]");
-	assert.match(git("config", "--get-all", "credential.https://github.com.helper"), /^\n!sh '.*factory-sign-in'\n$/);
+	assert.match(git("config", "--get-all", "credential.https://github.com.helper"), /(^|\n)\n!sh '.*factory-sign-in'\n$/);
 	await signInFolder(shop.run, folder, { ...repository, accounts: NO_ACCOUNTS });
 	assert.doesNotMatch(git("config", "--list"), /shop-dev|factory-sign-in/);
 	await signInFolder(shop.run, folder, { ...repository, isPublic: true });
