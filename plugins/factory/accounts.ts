@@ -1,10 +1,14 @@
 // The accounts on GitHub in whose name a factory writes there, by what they do. Each role takes one or more, in order:
-// the next one steps in where one is refused. A role without any is done with the machine's own sign-in, as is all reading.
+// the next one steps in where one is refused. A role without any is done with the machine's own sign-in, as is all reading;
+// only `approve` without any isn't done at all.
 
 import { arr, int, lit, method, obj, oneOf, type Static, str, union } from "@earendil-works/pi-roam/v1";
 
-/** `dev`: commits, pull requests and answers; `review`: reviews; `general`: merges, labels and what is left. */
-export const ROLES = ["dev", "review", "general"] as const;
+/**
+ * `dev`: commits, pull requests and answers; `review`: reviews; `approve`: the approval of what passed, by the first that
+ * isn't its author; `general`: merges, labels and what is left.
+ */
+export const ROLES = ["dev", "review", "approve", "general"] as const;
 export const Role = oneOf(...ROLES);
 export type Role = Static<typeof Role>;
 
@@ -29,15 +33,17 @@ export const Account = union([
 export type Account = Static<typeof Account>;
 
 const Some = arr(Account, { max: MOST });
-export const Accounts = obj({ dev: Some, review: Some, general: Some });
+/** As stored before somebody could approve. */
+export const FirstAccounts = obj({ dev: Some, review: Some, general: Some });
+export const Accounts = obj({ dev: Some, review: Some, approve: Some, general: Some });
 export type Accounts = Static<typeof Accounts>;
 
-export const NO_ACCOUNTS: Accounts = { dev: [], review: [], general: [] };
+export const NO_ACCOUNTS: Accounts = { dev: [], review: [], approve: [], general: [] };
 
 /** One account as people write it: `name number key-file` of an app, or a user's name alone. */
 const AccountLine = str({ max: 700, pattern: `^${NAME}(?: [0-9]{1,15} ${KEY})?$` });
 
-/** The accounts a role gets, as people write them; none: the machine's own sign-in. */
+/** The accounts a role gets, as people write them; none: the machine's own sign-in, or nobody who approves. */
 export const ACCOUNTS_ASKED = { role: Role, accounts: arr(AccountLine, { max: MOST }) };
 export const AccountsAsked = obj(ACCOUNTS_ASKED);
 export type AccountsAsked = Static<typeof AccountsAsked>;

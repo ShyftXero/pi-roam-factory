@@ -256,10 +256,14 @@ export const pageTexts = {
 	accountsLine:
 		"In whose name Factory writes there. The next account steps in where GitHub refuses one. It reads with the machine's own sign-in.",
 	accountsNone: "The machine's sign-in",
+	accountsNobody: "Nobody",
 	accountsDev: "Building",
 	accountsDevLine: "Commits, pull requests and answers.",
 	accountsReview: "Reviewing",
 	accountsReviewLine: "Reviews. An app also sets the check review/<its name>, which a repository can demand.",
+	accountsApprove: "Approving",
+	accountsApproveLine:
+		"Approves what passed its review, for a repository that demands it. The first account that didn't open the pull request does it; with none, nobody.",
 	accountsGeneral: "Everything else",
 	accountsGeneralLine: "Merges, labels and tidying up.",
 	accountsField: "One account on each line",

@@ -4,7 +4,7 @@ import type { Answer } from "./answer.ts";
 import { loginIn } from "./login.ts";
 import { FINDINGS_IN_TEXT, isAnswer, isFinding, isReview } from "./marks.ts";
 import { overtakenIn } from "./overtaken.ts";
-import { isOurs } from "./own-logins.ts";
+import { approversOf, isOurs } from "./own-logins.ts";
 import type { People } from "./people.ts";
 import {
 	BRANCH_PREFIX,
@@ -72,6 +72,9 @@ export async function pullIn(
 		// Until GitHub has compared it, no file is listed.
 		isEmpty: node.at("changedFiles").number === 0 && node.at("mergeable").text === "MERGEABLE",
 		needsApproval: node.at("reviewDecision").maybe?.text === "REVIEW_REQUIRED",
+		...(approversOf(repository, loginIn(node.at("author")) ?? "ghost").length > 0 && {
+			factoryApproves: true as const,
+		}),
 		changesRequested: opinions.some(wantsChanges),
 		closes: closedIssues(node.at("closingIssuesReferences", "nodes"), repository.name),
 		threads: threads ? await threadsIn(threads.at("nodes"), repository, people) : [],

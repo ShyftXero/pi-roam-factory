@@ -166,6 +166,8 @@ function quoted(text: string): string {
 const NEEDS: Readonly<Record<Role, readonly string[]>> = {
 	dev: ["contents", "pull_requests"],
 	review: ["pull_requests"],
+	// GitHub counts an approval only of who may write.
+	approve: ["contents", "pull_requests"],
 	general: ["contents", "pull_requests"],
 };
 
@@ -206,7 +208,8 @@ async function idOf(run: RunProgram, token: string, asked: Pick<Account, "kind" 
 
 /** What doesn't work now of a repository's accounts, a sentence each. */
 export async function accountsOut(run: RunProgram, { name, accounts }: Repository): Promise<readonly string[]> {
-	const all = accounts === undefined ? [] : [...accounts.dev, ...accounts.review, ...accounts.general];
+	const all =
+		accounts === undefined ? [] : [...accounts.dev, ...accounts.review, ...accounts.approve, ...accounts.general];
 	const each = new Map(all.map((account) => [keyOf(account, name), account]));
 	const out: string[] = [];
 	for (const account of each.values()) {

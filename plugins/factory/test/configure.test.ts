@@ -114,6 +114,19 @@ describe("a chat that asks for other accounts on GitHub", () => {
 		assert.match((await asks({ accounts: REVIEW })).said, /It does so already/);
 	});
 
+	it("gets a card for who approves, which says that nobody approves their own", async () => {
+		await projectWithAFactory(world, location());
+		const accounts = ["shop-review 22 ~/keys/review.pem", "robin"];
+		await asks({ accounts: { role: "approve", accounts } });
+		const { text } = await theCard();
+		assert.match(text, /approve what passed its review as shop-review\[bot\], then robin from now on\?/);
+		assert.match(text, /Nobody approves a pull request they opened/);
+		assert.match(
+			(await asks({ accounts: { role: "approve", accounts: [] } })).said,
+			/is open already|does so already/,
+		);
+	});
+
 	it("may ask for each role and for the apps side by side, each once, and a yes to one leaves the others", async () => {
 		const { factory } = await projectWithAFactory(world, location());
 		await asks({ accounts: REVIEW });
@@ -165,6 +178,7 @@ it("accounts are told to the engine, stay over a restart, and the next role leav
 	await world.restart();
 	const { accounts } = await now(factory);
 	assert.deepEqual([accounts.dev[0]?.name, accounts.review[0]?.name], ["robin", "shop-review"]);
+	assert.deepEqual(accounts.approve, []);
 	await world.ran(factory, "code");
 	assert.deepEqual(world.asked().at(-1)?.input.settings.accounts, accounts);
 });

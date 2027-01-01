@@ -20,6 +20,7 @@ import { messages } from "./messages.ts";
 const WORDS = {
 	dev: ["accountsDev", "accountsDevLine"],
 	review: ["accountsReview", "accountsReviewLine"],
+	approve: ["accountsApprove", "accountsApproveLine"],
 	general: ["accountsGeneral", "accountsGeneralLine"],
 } as const;
 
@@ -38,7 +39,10 @@ export function AccountsRows({ accounts, may }: Props) {
 						description={t(WORDS[role][1])}
 						key={role}
 						label={t(WORDS[role][0])}
-						value={accounts[role].map(({ name }) => name).join(", ") || t("accountsNone")}
+						value={
+							accounts[role].map(({ name }) => name).join(", ") ||
+							t(role === "approve" ? "accountsNobody" : "accountsNone")
+						}
 						{...(may === undefined ? {} : { onChoose: () => sheet.open(`accounts-${role}`) })}
 					/>
 				))}

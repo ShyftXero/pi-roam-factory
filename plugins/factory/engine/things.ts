@@ -111,6 +111,8 @@ export type Pull = {
 	/** It changes no file. */
 	readonly isEmpty: boolean;
 	readonly needsApproval: boolean;
+	/** One of the factory's accounts that didn't open it may give that approval. */
+	readonly factoryApproves?: true;
 	readonly changesRequested: boolean;
 	/** The issues of this repository that its merge closes. */
 	readonly closes: readonly number[];

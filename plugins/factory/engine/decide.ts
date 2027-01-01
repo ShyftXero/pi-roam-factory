@@ -28,7 +28,7 @@ import { keyOf } from "./identity.ts";
 import { asSeen, hasItsAuthorLeft, newItem } from "./item.ts";
 import { learntAfter } from "./lessons.ts";
 import { finishedIn, isAMergeOfOurs, onTheirWay, whyNotBegun } from "./line.ts";
-import { isOurs } from "./own-logins.ts";
+import { hasApprovers, isOurs } from "./own-logins.ts";
 import { whatIsPrivateIn } from "./privacy.ts";
 import { isHeldByMain, isTheRepairOfMain, newestFor, repairsMain } from "./red-main.ts";
 import { isAnAnswer, isShownByGitHub } from "./row.ts";
@@ -482,7 +482,7 @@ export class Decision {
 		const { pulls, repository } = this.#seen;
 		const isReady = (pull: Pull) => this.items.get(keyOf(pull, repository.name))?.state === "ready";
 		const held = pulls.filter((pull) => pull.ours && pull.needsApproval && isReady(pull));
-		if (this.#given.loop !== "ship" || held[0] === undefined) return;
+		if (this.#given.loop !== "ship" || hasApprovers(repository) || held[0] === undefined) return;
 		const numbers = held.map(({ number }) => `#${number}`).join(", ");
 		this.warnings.push({
 			text: `${repository.name} demands an approval by somebody else, so the factory doesn't merge ${numbers}.`,

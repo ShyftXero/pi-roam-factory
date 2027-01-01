@@ -64,6 +64,7 @@ factory: page | At the same time > Agents at once
 factory: page | At the same time > Work in flight
 factory: page | Accounts on GitHub > Building
 factory: page | Accounts on GitHub > Reviewing
+factory: page | Accounts on GitHub > Approving
 factory: page | Accounts on GitHub > Everything else
 factory: page | General > Label
 factory: page | General > Apps whose issues count

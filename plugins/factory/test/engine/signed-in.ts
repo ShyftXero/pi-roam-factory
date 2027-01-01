@@ -14,7 +14,7 @@ export const app = (name: string, number: string): Account => ({
 export const BUILDER = app("shop-dev", "11");
 export const REVIEWER = app("shop-review", "22");
 export const KEEPER = app("shop-keeper", "33");
-export const ALL: Accounts = { dev: [BUILDER], review: [REVIEWER], general: [KEEPER] };
+export const ALL: Accounts = { dev: [BUILDER], review: [REVIEWER], approve: [], general: [KEEPER] };
 
 export type Calls = {
 	/** Who wrote where, in order. */

@@ -1,6 +1,7 @@
 // One tick: look at GitHub, decide, do what the engine does itself, and hand the rest to the plugin.
 
 import type { Role } from "../accounts.ts";
+import { approve, approveWhatPassed } from "./approval.ts";
 import { privateFor } from "./behind.ts";
 import { runCancelledAgain } from "./cancelled.ts";
 import { itsChecksAllowAReview } from "./case.ts";
@@ -123,6 +124,7 @@ class Tick {
 		await this.#openPulls();
 		await this.#postReviews();
 		await markWhatPassed(this.#marking(), this.#given);
+		await approveWhatPassed(this.#marking(), this.#given);
 		await this.#mergeAll();
 		await this.#closeWhatIsEmpty();
 		await this.#prepareFolders();
@@ -221,6 +223,12 @@ class Tick {
 		if (pulls.length > 0) await this.#wait();
 	}
 
+	/** What GitHub gets to hear of a review beside its words: the reviewer's check, and the approval. */
+	async #settle(pull: Pull, isPassed: boolean): Promise<void> {
+		await mark(this.#marking(), pull, isPassed);
+		if (isPassed) await approve(this.#marking(), pull);
+	}
+
 	async #postReviews(): Promise<void> {
 		const { reviews } = this.#decision;
 		for (const review of reviews) {
@@ -228,12 +236,12 @@ class Tick {
 			if (trouble) this.#refused(review.item, trouble);
 			// One that a second agent has to look at, too, hasn't passed yet.
 			else if (this.#decision.items.get(review.item.key)?.state !== "second-look")
-				await mark(this.#marking(), { ...review.pull, head: review.verdict.head }, isPass(review.verdict));
+				await this.#settle({ ...review.pull, head: review.verdict.head }, isPass(review.verdict));
 		}
 		for (const { item, pull } of this.#decision.wereRead) {
 			const trouble = await troubleOf(sayThatItWasRead(this.#as("review"), this.#seen.repository, pull));
 			if (trouble) this.#refused(item, trouble);
-			else await mark(this.#marking(), pull, true);
+			else await this.#settle(pull, true);
 		}
 		if (reviews.length > 0) await this.#wait();
 	}

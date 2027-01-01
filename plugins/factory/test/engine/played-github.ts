@@ -6,6 +6,7 @@ import { closeSync, existsSync, mkdtempSync, openSync, readFileSync, rmSync, wri
 import { tmpdir } from "node:os";
 import { dirname, join, relative } from "node:path";
 import { NOT_STARTED, type Program, QUIET, type Ran, TOOK_TOO_LONG } from "../../engine/run.ts";
+import { REFUSED, type RestReview, refused, stateOfReview } from "./played-approval.ts";
 import { commitWith, type PlayedCommit } from "./played-checks.ts";
 import { git } from "./played-git.ts";
 import { glanceAnswer } from "./played-glance.ts";
@@ -143,7 +144,7 @@ export class PlayedGitHub {
 	};
 	readonly issues = new Map<number, PlayedIssue>();
 	readonly pulls = new Map<number, PlayedPull>();
-	readonly reviews = new Map<number, { user: { login: string } | null; commit_id?: string; body: string }[]>();
+	readonly reviews = new Map<number, RestReview[]>();
 	readonly files = new Map<number, PlayedFile[]>();
 	hasGitleaks = true;
 	/** What git says of its version; left out: what the real one says. */
@@ -381,7 +382,7 @@ export class PlayedGitHub {
 			[/^pulls\/(\d+)\/files\?/, (number) => [(this.files.get(Number(number)) ?? FILES).map(withChanges)]],
 			[/^contents\/(.+)$/, (path) => the(new Map(), path)],
 			[/^compare\//, () => ({ behind_by: 0 })],
-			[/^commits\/(\w+)\/statuses\?/, (head) => [this.statuses.filter((each) => each.head === head)]],
+			[/^commits\/(\w+)\/statuses\?/, (head) => [this.statuses.filter((each) => each.head === head).reverse()]],
 			[/^statuses\/(\w+)$/, (head) => this.statuses.push({ head, ...JSON.parse(stdin) })],
 			[/^pulls\/(\d+)\/merge$/, (number) => this.#merge(the(this.pulls, number), JSON.parse(stdin))],
 		];
@@ -440,13 +441,11 @@ export class PlayedGitHub {
 	}
 
 	#review(pull: PlayedPull, sent: SentReview): unknown {
+		const state = stateOfReview(pull, this.viewer, sent.event);
 		const known = this.reviews.get(pull.number) ?? [];
-		this.reviews.set(pull.number, [
-			...known,
-			{ user: { login: this.viewer }, commit_id: sent.commit_id, body: sent.body },
-		]);
+		this.reviews.set(pull.number, [...known, { user: { login: this.viewer }, ...sent, state }]);
 		const minute = String(pull.own.nodes.length).padStart(2, "0");
-		const review = said(this.viewer, "COMMENTED", { head: sent.commit_id, body: sent.body });
+		const review = said(this.viewer, state, { head: sent.commit_id, body: sent.body });
 		pull.own.nodes.push({ ...review, submittedAt: `2026-12-22T11:${minute}:00Z` });
 		for (const { path, line, body } of sent.comments ?? []) {
 			const id = `thread-${pull.reviewThreads.nodes.length + 1}`;
@@ -466,19 +465,11 @@ export class PlayedGitHub {
 }
 
 type SentReview = {
+	readonly event?: string;
 	readonly commit_id: string;
 	readonly body: string;
 	readonly comments?: readonly { readonly path: string; readonly line: number; readonly body: string }[];
 };
-
-const REFUSED = "Refused";
-
-/** What gh prints as an error when GitHub says no. */
-function refused(words: string): Error {
-	const error = new Error(words);
-	error.name = REFUSED;
-	return error;
-}
 
 function withChanges(file: PlayedFile): PlayedFile {
 	return { changes: file.patch?.split("\n").length ?? 0, ...file };

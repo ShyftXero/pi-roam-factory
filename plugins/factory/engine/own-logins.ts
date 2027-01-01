@@ -13,9 +13,24 @@ export function isOurs({ viewer, accounts }: Pick<Repository, "viewer" | "accoun
 	return login !== null && (login === viewer || ownLogins(accounts).has(login.toLowerCase()));
 }
 
+/** Who only approves isn't among them: that may be a person, whose words are their own. */
 export function ownLogins(accounts: Accounts | undefined): ReadonlySet<string> {
 	const all = accounts === undefined ? [] : [...accounts.dev, ...accounts.review, ...accounts.general];
 	return new Set(all.map((account) => loginOf(account).toLowerCase()));
+}
+
+export function isOf(account: Account, login: string): boolean {
+	return loginOf(account).toLowerCase() === login.toLowerCase();
+}
+
+/** Who may approve what `author` opened, in order: GitHub takes no approval of the author's own. */
+export function approversOf({ accounts }: Pick<Repository, "accounts">, author: string): readonly Account[] {
+	return (accounts?.approve ?? []).filter((account) => !isOf(account, author));
+}
+
+/** Then `approval.ts` says of each why it isn't approved. */
+export function hasApprovers({ accounts }: Pick<Repository, "accounts">): boolean {
+	return (accounts?.approve ?? []).length > 0;
 }
 
 /** In whose name commits are made: the first account that builds, else whoever is signed in. */

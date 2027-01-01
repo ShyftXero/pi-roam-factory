@@ -11,7 +11,7 @@ import { STAYS } from "./question-keys.ts";
 import { notAsked } from "./refused.ts";
 import type { FactoryLine } from "./tables.ts";
 
-const DOES: Readonly<Record<Role, string>> = {
+const DOES: Readonly<Record<Exclude<Role, "approve">, string>> = {
 	dev: "commit, open pull requests and answer comments",
 	review: "post its reviews",
 	general: "merge, close, label and tidy up",
@@ -31,21 +31,40 @@ export async function itsAccounts(
 	const now = (await parts.tx((tx) => parts.rows.accountsOf(tx, line.factory), ctx))?.[role] ?? [];
 	if (now.map(lineOf).join("\n") === accounts.map(lineOf).join("\n")) throw notAsked("It does so already.");
 	const names = accounts.map(loginOf);
-	const as = names.length === 0 ? "the sign-in of its machine again" : names.join(", then ");
-	const text = [
-		`Shall ${where} ${DOES[role]} as ${as} from now on?${STAYS}`,
-		names.length > 1 ? "The next one steps in where GitHub refuses the one before." : "",
-		names.length > 0 ? "What these accounts write on pull requests then counts as the factory's own word." : "",
-	];
+	const { title, text } = role === "approve" ? asApprovers(where, names) : asWriters(where, role, names);
 	const reviewer = role === "review" ? accounts.find(({ kind }) => kind === "app") : undefined;
 	const check = reviewer === undefined ? { text: "", news: "" } : itsCheck(reviewer, line, items);
 	return {
-		title: `Work on GitHub as ${names[0] ?? "the machine's sign-in"}?`,
+		title,
 		repository: names[0] ?? "GitHub",
 		all: `${role} ${accounts.map(lineOf).join(", ")}`,
 		text: [...text, check.text].filter(Boolean).join("\n\n"),
 		news: check.news,
 	};
+}
+
+type Words = { readonly title: string; readonly text: readonly string[] };
+const NEXT = "The next one steps in where GitHub refuses the one before.";
+
+function asWriters(where: string, role: Exclude<Role, "approve">, names: readonly string[]): Words {
+	const as = names.length === 0 ? "the sign-in of its machine again" : names.join(", then ");
+	const text = [
+		`Shall ${where} ${DOES[role]} as ${as} from now on?${STAYS}`,
+		names.length > 1 ? NEXT : "",
+		names.length > 0 ? "What these accounts write on pull requests then counts as the factory's own word." : "",
+	];
+	return { title: `Work on GitHub as ${names[0] ?? "the machine's sign-in"}?`, text };
+}
+
+function asApprovers(where: string, names: readonly string[]): Words {
+	if (names.length === 0)
+		return { title: "Approve nothing?", text: [`Shall ${where} approve nothing any more?${STAYS}`] };
+	const text = [
+		`Shall ${where} approve what passed its review as ${names.join(", then ")} from now on?${STAYS}`,
+		`Nobody approves a pull request they opened: then the next one does.${names.length > 1 ? ` ${NEXT}` : ""}`,
+		"Where a repository waits for an approval alone, a passed review lets the change in.",
+	];
+	return { title: `Approve as ${names[0]}?`, text };
 }
 
 /** What the reviewer's own check lets in. */

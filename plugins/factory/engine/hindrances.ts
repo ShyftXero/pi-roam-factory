@@ -44,11 +44,16 @@ export function whatHolds(pull: Pull, isHeldByMain: boolean): readonly Hindrance
 		goesBy(`it is behind ${pull.base}`, pull.mergeState === "behind"),
 		person("comments on it are still open", hasOpenComments(pull)),
 		person("somebody asked for changes", wasAskedToChange(pull)),
-		start("the repository demands an approval by somebody else", pull.needsApproval),
+		start("the repository demands an approval by somebody else", needsAPersonsApproval(pull)),
+		goesBy("it waits for its approval", pull.needsApproval && !needsAPersonsApproval(pull)),
 		// GitHub says the same while a check that it demands runs, or hasn't begun yet.
 		{ ...person("a rule of the repository holds it back", isHeldByARule(pull)), isAPersons: pull.checks === "green" },
 	];
 	return all.filter(({ holds }) => holds).map(({ holds: _, ...each }) => each);
+}
+
+function needsAPersonsApproval({ needsApproval, factoryApproves }: Pull): boolean {
+	return needsApproval && factoryApproves !== true;
 }
 
 function isHeldByARule({ mergeState, needsApproval }: Pull): boolean {
@@ -62,7 +67,7 @@ function isHeldByARule({ mergeState, needsApproval }: Pull): boolean {
  */
 export function waitsToBeLetIn(pull: Pull, isAsked: boolean): boolean {
 	const waitsForAWord = !needsWork(pull) && (hasOpenComments(pull) || wasAskedToChange(pull));
-	return (isAsked || pull.draft || pull.needsApproval) && !waitsForAWord;
+	return (isAsked || pull.draft || needsAPersonsApproval(pull)) && !waitsForAWord;
 }
 
 /** Whether nothing goes on with it before a person did something. `isReady`: it is through its review. */

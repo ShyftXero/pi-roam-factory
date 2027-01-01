@@ -116,7 +116,7 @@ function askForTool() {
 			"`ask` before each. `repository`, `owner/name`: one more for its list. `loop` (`code`, `review` or `ship`) with " +
 			"`on`. `machine`, by the name Pi shows, with `folder`, which has to be there: where it works from now on. `accounts`: in whose " +
 			"name it writes on GitHub, `{ role, accounts }`, all of that role in order, `[]` for the machine's sign-in; `role`: `dev` " +
-			"(commits, pull requests), `review` or `general` (merges and the rest); each account an app, `name app-number " +
+			"(commits, pull requests), `review`, `approve` (never what the same account opened; `[]`: nobody) or `general` (the rest); each account an app, `name app-number " +
 			"/path/to/key.pem`, or the name of a user signed in to gh there. `issue_apps`: all apps whose issues are built " +
 			"without asking. What gives " +
 			"its agents more is asked with a card, and the person's yes there makes it, you can't; the rest is done at once, and " +

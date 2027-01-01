@@ -56,7 +56,7 @@ function isHeld({ ours, mergeState, head }: Pull, item: Item | undefined): boole
 	return ours && mergeState === "blocked" && item?.state === "ready" && item.head === head;
 }
 
-async function readByItsReviewer(run: RunProgram, { name, accounts }: Repository, { number, head }: Pull) {
+export async function readByItsReviewer(run: RunProgram, { name, accounts }: Repository, { number, head }: Pull) {
 	const reviewer = reviewerIn(accounts);
 	if (reviewer === undefined) return false;
 	const reviews = await askRestPages(run, `repos/${name}/pulls/${number}/reviews?per_page=100`);

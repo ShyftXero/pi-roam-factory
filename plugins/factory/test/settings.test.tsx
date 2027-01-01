@@ -107,9 +107,9 @@ describe("the settings", () => {
 
 	it("take the accounts of a role one on each line, and say what is wrong with one", async () => {
 		const review = [{ kind: "app", name: "my-app", app: "12", key: "~/my-app.pem", id: 3 } as const];
-		const { page, sent } = await open(state({ accounts: { dev: [], review, general: [] } }));
+		const { page, sent } = await open(state({ accounts: { dev: [], review, approve: [], general: [] } }));
 		const list = part("accounts", "");
-		assert.match(list.textContent, /Building.*The machine's sign-in.*Reviewing.*my-app.*Everything else/);
+		assert.match(list.textContent, /Building.*The machine's sign-in.*my-app.*Approving.*Nobody.*Everything/);
 		await page.user.click(within(list).getByRole("button", { name: /Reviewing/ }));
 		const box = await field("One account on each line");
 		assert.equal((box as HTMLTextAreaElement).value, "my-app 12 ~/my-app.pem");

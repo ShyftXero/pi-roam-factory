@@ -13,7 +13,7 @@ import {
 	reviewMark,
 	withoutMarks,
 } from "./marks.ts";
-import { isOurs } from "./own-logins.ts";
+import { isOf, isOurs } from "./own-logins.ts";
 import { looksInWords, picturesIn, postPictures } from "./pictures.ts";
 import { type Private, tellsAWeakness, whatIsPrivateIn } from "./privacy.ts";
 import { REPLY, RESOLVE_THREAD } from "./questions.ts";
@@ -85,8 +85,12 @@ export async function markCommit(
 ): Promise<void> {
 	const reviewer = reviewerIn(accounts);
 	if (reviewer === undefined) return;
+	const state = isPassed ? "success" : "failure";
+	// GitHub takes a thousand for a commit, and lists the newest first.
+	const all = await askRestPages(run, `repos/${name}/commits/${head}/statuses?per_page=100`);
+	if (all.find((each) => each.at("context").text === checkNameOf(reviewer))?.at("state").text === state) return;
 	await sendRest(run, "POST", `repos/${name}/statuses/${head}`, {
-		state: isPassed ? "success" : "failure",
+		state,
 		context: checkNameOf(reviewer),
 		description: isPassed ? "The factory's review passed" : "The factory's review found something to change",
 	});
@@ -203,12 +207,20 @@ async function send(run: RunProgram, { place, review, mark, priv, changed }: ToS
 	}
 }
 
+/** Where an app reviews, only its own word is its review: one by the machine's sign-in came before it. */
 async function isPosted(run: RunProgram, place: string, repository: Repository, mark: ReviewMark): Promise<boolean> {
 	return (await askRestPages(run, `${place}?per_page=100`)).some(
 		(review) =>
-			isOurs(repository, review.at("user").maybe?.at("login").text ?? null) &&
+			isItsReviewers(repository, review.at("user").maybe?.at("login").text ?? null) &&
 			review.at("body").text.includes(reviewMark(mark)),
 	);
+}
+
+function isItsReviewers(repository: Repository, login: string | null): boolean {
+	const reviewer = reviewerIn(repository.accounts);
+	if (reviewer === undefined) return isOurs(repository, login);
+	const all = repository.accounts?.review ?? [];
+	return login !== null && all.some((account) => isOf(account, login));
 }
 
 /** Prose or a picture beside a weakness would point at it. */
