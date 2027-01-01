@@ -42,6 +42,7 @@ factory: factory.json | repositories[]
 factory: page | Not as shipped
 factory: page | Folder for the clones
 factory: page | Model
+factory: page | Fallback models > Add a fallback model > Model
 factory: page | Repositories > acme/shop
 factory: page | Repositories > Add repositories
 factory: page | Repositories > Pictures on GitHub > acme/shop

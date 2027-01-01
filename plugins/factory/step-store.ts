@@ -19,7 +19,7 @@ import {
 	str,
 	union,
 } from "@earendil-works/pi-roam/v1";
-import type { ModelChoice } from "@earendil-works/pi-roam/v1/harness";
+import { ModelChoice } from "@earendil-works/pi-roam/v1/harness";
 import type { ModelId, ProviderId } from "@earendil-works/pi-roam/v1/providers";
 import { FactoryId } from "./contract.ts";
 import { factoryPlugin } from "./plugin.ts";
@@ -50,12 +50,20 @@ export const StepRowsWithSkills = evolveTable(FirstStepRows, (t) => t.drop("trie
 /** Version 3: nobody chooses skills for a step: every agent is offered all of them. */
 export const StepRows = evolveTable(StepRowsWithSkills, (t) => t.drop("skills"));
 
+/** The fallback models, in a table of their own: the steps' table stays as upstream has it. */
+const FallbackRows = factoryPlugin.table("fallback-models", {
+	version: 1,
+	columns: { factory: FactoryId, models: json(arr(ModelChoice), { version: 1 }) },
+	key: ["factory"],
+});
+
 type StepRow = RowOf<ColumnsOf<typeof StepRows>>;
 
 /** Serves `StepStore` on `facet`. */
 export function serveStepStore(facet: FacetHost<PiRoamPrincipal>): void {
 	facet.serve(StepStore, (_params, self) => {
 		const rows = self.table(StepRows);
+		const fallbacks = self.table(FallbackRows);
 		// 0.0.2 had a step more.
 		self.onLive((ctx) => self.tx(async (tx) => tx.deleteWhere(rows, (row) => not(inArray(row.step, STEPS))), ctx));
 		return {
@@ -75,8 +83,19 @@ export function serveStepStore(facet: FacetHost<PiRoamPrincipal>): void {
 					tx.put(rows, rowOf(factory, { ...before, ...change }));
 					return null;
 				}, ctx),
+			fallbacks: self.queries(
+				fallbacks,
+				{ map: ({ models }) => ({ models }) },
+				{ of: ({ factory }) => query(FallbackRows).where((row) => eq(row.factory, factory)) },
+			),
+			setFallbacks: ({ factory, models }, ctx) =>
+				self.tx(async (tx) => {
+					tx.put(fallbacks, { factory, models });
+					return null;
+				}, ctx),
 			forget: ({ factory }, ctx) =>
 				self.tx(async (tx) => {
+					tx.delete(fallbacks, { factory });
 					tx.deleteWhere(rows, (row) => eq(row.factory, factory));
 					return null;
 				}, ctx),

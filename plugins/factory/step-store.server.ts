@@ -1,7 +1,8 @@
 // What is set for each step, as the plugin's server code calls it (`StepStore`). It checks no caller: the members over it
 // do (`step-members.ts`).
 
-import { method, obj, queries } from "@earendil-works/pi-roam/v1";
+import { arr, method, obj, queries } from "@earendil-works/pi-roam/v1";
+import { ModelChoice } from "@earendil-works/pi-roam/v1/harness";
 import { FactoryId } from "./contract.ts";
 import { factoryPlugin } from "./plugin.ts";
 import { StepChange, StepSettings } from "./steps.ts";
@@ -13,6 +14,9 @@ export const StepStore = factoryPlugin.local("step-store", {
 		/** The steps for which something is set. The default's model is the settings' own (`FactoryStore`). */
 		set: queries(StepSettings, { of: obj({ factory: FactoryId }) }),
 		change: method(obj({ factory: FactoryId, change: StepChange })),
+		/** The fallback models of a factory, in one row; none: nobody chose any. */
+		fallbacks: queries(obj({ models: arr(ModelChoice) }), { of: obj({ factory: FactoryId }) }),
+		setFallbacks: method(obj({ factory: FactoryId, models: arr(ModelChoice) })),
 		/** Forgets what a factory set. Safe to repeat. */
 		forget: method(obj({ factory: FactoryId })),
 	},

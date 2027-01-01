@@ -14,6 +14,7 @@ import { adviceBrief, answerFor, HAND_IT_IN } from "./advice-words.ts";
 import { ticketTextOf } from "./advice-written.ts";
 import { mayBeTold } from "./endings.ts";
 import { Advise } from "./jobs.ts";
+import { fallbacksOf, modelOfPicked, next, pick } from "./model-plan.ts";
 import { factsOf } from "./session-facts.ts";
 import { FACTORY } from "./session-run.ts";
 import { NONE } from "./store-acts.ts";
@@ -95,12 +96,15 @@ async function settled({ rows, tx }: Parts, id: string, ctx: Own): Promise<void>
 /** Runs the session that answers, until it is over. */
 async function answeredBy(parts: Parts, { line, run, factory, task, isPublic }: Asked, ctx: Own): Promise<void> {
 	const { rows, reach, tx } = parts;
-	const { person, workspace, location, model } = factory;
+	const { person, workspace, location } = factory;
 	const { id } = line;
 	let session = line.adviser;
 	if (session === NONE) {
 		const at = location === null ? null : { machine: location.machine, folder: run.folder };
 		const title = `Answer a question about ${run.title}`;
+		const fallbacks = await fallbacksOf(factory, ctx);
+		const found = await pick({ workspace, model: factory.model, fallbacks }, ctx);
+		const model = (fallbacks.length > 0 ? modelOfPicked(found) : undefined) ?? factory.model;
 		session = await makeSession(reach.host(), { person, workspace, title, location: at, model, run: id }, ctx);
 		await tx(async (own) => own.update(rows.advice, { id }, { adviser: session }), ctx);
 	}
@@ -114,7 +118,7 @@ async function answeredBy(parts: Parts, { line, run, factory, task, isPublic }: 
 	const { base = "" } = factsOf(run);
 	const brief = adviceBrief({ asked: line.asked, name: run.name, folder: run.folder, base, isPublic, facts: task });
 	await tell(session, brief, `ask ${id}`, FACTORY, ctx);
-	const desk = deskOf(parts, run.run);
+	const desk = deskOf(parts, run.run, factory);
 	const watched = { session, run: id, from: FACTORY };
 	const ended = await followed(reach.host(), desk, { ...watched, minutes: MINUTES }, ctx);
 	if (ended !== "finished" || !(await isStillOpen(parts, line, ctx))) return;
@@ -130,10 +134,11 @@ async function isStillOpen(parts: Parts, { id, run }: AdviceLine, ctx: Own): Pro
 }
 
 /** It is stopped once nobody waits for it. A model out of reach is tried once more; then a person is asked. */
-function deskOf(parts: Parts, run: string): WatchDesk {
+function deskOf(parts: Parts, run: string, factory: FactoryLine): WatchDesk {
 	let failed = 0;
 	return {
 		halted: async (own) => !(await isAtWork(parts, run, own)),
+		fallback: async (gone, own) => next({ ...factory, fallbacks: await fallbacksOf(factory, own) }, gone, own),
 		unreachable: async () => {
 			failed += 1;
 			return { times: failed > 1 ? Number.POSITIVE_INFINITY : 1, until: epochPlus(epochNow(), AGAIN_MS) };

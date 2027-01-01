@@ -14,6 +14,7 @@ The factory's model, your repositories, the folder, sets of skills, private word
 | Repositories | none | which ones are worked on; each shows what its last check found |
 | Folder for the clones | none | the machine and the folder; each repository gets one of its own in it |
 | Model | Pi's default for new sessions | which model the agents think with, and how hard; without one no agent can start |
+| Fallback models | none | which models the agents go on with, in this order, when theirs is not offered or gives no answer; as many as you like |
 | How much Factory does by itself | Ask me | "Ask me": a card before each merge. "By itself": it merges when checks are green and the review passed, also what asked "Merge?" already and has nothing left to ask |
 | Steps | as below | which model works on each step, how long, and what it is told |
 | Label | `factory` | which issues are built, and which pull requests of yours are repaired and merged |

@@ -20,7 +20,8 @@ import { wordsOf } from "./engine-call.ts";
 import { folderReady } from "./folder-setup.ts";
 import { INSTRUCTIONS } from "./instructions.generated.ts";
 import { Work } from "./jobs.ts";
-import { modelNow, modelThere } from "./model-wait.ts";
+import { fallbacksOf } from "./model-plan.ts";
+import { modelAfter, modelNow, modelThere } from "./model-wait.ts";
 import { whyNoSession } from "./no-session.ts";
 import { crashed, settingsOf } from "./rows.ts";
 import { isShippedTask } from "./schedule.ts";
@@ -161,7 +162,7 @@ function deskOf(parts: Parts, run: string): Desk {
 		}, own);
 	const read: Desk["read"] = async (own) => {
 		const found = await parts.tx((tx) => asked(parts, tx, run), own);
-		return found && { ...found, step: await stepOf(found, own) };
+		return found && { ...found, step: await stepOf(found, own), fallbacks: await fallbacksOf(found.factory, own) };
 	};
 	const halted: Desk["halted"] = (own) => withRow(own, true, (_tx, { status }) => status !== "working");
 	return {
@@ -169,6 +170,7 @@ function deskOf(parts: Parts, run: string): Desk {
 		halted,
 		awaits: (own) => withRow(own, false, (tx, row) => isAdvised(parts, tx, row)),
 		chosen: (own) => modelNow({ read }, own),
+		fallback: (failed, own) => modelAfter({ read }, failed, own),
 		model: (own) => modelThere(parts, { read, halted }, own),
 		made: (session, own) => withRow(own, undefined, (tx, row) => made(parts, tx, row, session)),
 		asks: async (asking, own) => {
@@ -195,7 +197,7 @@ function deskOf(parts: Parts, run: string): Desk {
 }
 
 /** Session `run` with all it needs to start; `undefined`: its repository is gone. */
-async function asked({ rows }: Parts, tx: Tx, run: string): Promise<Omit<Asked, "step"> | undefined> {
+async function asked({ rows }: Parts, tx: Tx, run: string): Promise<Omit<Asked, "step" | "fallbacks"> | undefined> {
 	const row = await tx.get(rows.sessions, { run });
 	if (row === undefined) return undefined;
 	const { factory: id, name, task } = row;

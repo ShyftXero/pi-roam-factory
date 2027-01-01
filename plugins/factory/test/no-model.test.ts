@@ -167,6 +167,85 @@ it("a session whose model gives no answer goes on with another one as soon as a 
 	assert.equal(await world.with(factory, (held, ctx) => until(held.pause!, () => true, ctx)), null);
 });
 
+describe("fallback models", () => {
+	const choose = (factory: FactoryId, models: ModelChoice[]) =>
+		world.with(factory, (held, ctx) => held.setFallbacks!({ models }, ctx));
+	const gone = (model: ModelChoice) => ({ ...model, model: `${model.model}-gone` as ModelChoice["model"] });
+	const paused = (factory: FactoryId) =>
+		world.with(factory, (held, ctx) => until(held.pause!, (now) => now !== null, within("the pause", ctx)));
+	/** What is said in the first session. */
+	const said = async (factory: FactoryId) => {
+		const [line] = await world.board(factory, "its session", ([row]) => row !== undefined && row.building !== null);
+		return JSON.stringify(await world.transcript(line!.building!, "its words", () => true));
+	};
+
+	it("stand in for a model that isn't offered, the first one that is, and the check says so", async () => {
+		const factory = await world.factory(["Done."]);
+		const good = await world.model(["The second one did it."]);
+		await choose(factory, [gone(good), good]);
+		await world.with(factory, (held, ctx) => held.changeSettings!({ model: gone(good) }, ctx));
+		world.says(...wantsWork());
+		await world.only(factory, "code");
+		assert.deepEqual(await firstEnd(), ["finished"]);
+		assert.match(await said(factory), /The second one did it/);
+		await world.with(factory, (held, ctx) =>
+			until(
+				held.repositories!,
+				([row]) => row?.warnings.some(({ text }) => text.includes(`the fallback ${good.model}`)) === true,
+				within("the warning", ctx),
+			),
+		);
+	});
+
+	it("are kept in order, and an empty list takes them all back", async () => {
+		const factory = await world.factory(["Done."]);
+		const models = [await world.model(["Done."]), await world.model(["Done."]), await world.model(["Done."])];
+		const kept = (count: number) =>
+			world.with(factory, (held, ctx) =>
+				until(held.fallbacks!, (now) => now.length === count, within("the list", ctx)),
+			);
+		await choose(factory, models);
+		assert.deepEqual(await kept(3), models);
+		await choose(factory, []);
+		assert.deepEqual(await kept(0), []);
+	});
+
+	it("take over from a model that gives no answer, one after the other, without a pause", async () => {
+		const factory = await world.factory([NO_ANSWER]);
+		const good = await world.model(["The last one did it."]);
+		await choose(factory, [await world.model([NO_ANSWER]), good]);
+		world.says(...wantsWork());
+		await world.only(factory, "code");
+		let isOver = false;
+		const pauses = world.with(factory, async (held, ctx) => {
+			const seen: string[] = [];
+			for (; !isOver; await pause(50)) {
+				const now = await until(held.pause!, () => true, ctx);
+				if (now !== null) seen.push(now.text);
+			}
+			return seen;
+		});
+		assert.deepEqual(await firstEnd(), ["finished"]);
+		isOver = true;
+		assert.deepEqual(await pauses, []);
+		const words = await said(factory);
+		assert.match(words, /The last one did it/);
+		assert.equal(words.split("You have another model now").length - 1, 2);
+	});
+
+	it("let the factory pause once none gives an answer, and one added then is taken at once", async () => {
+		const factory = await world.factory([NO_ANSWER]);
+		const silent = await world.model([NO_ANSWER]);
+		await choose(factory, [silent]);
+		world.says(...wantsWork());
+		await world.only(factory, "code");
+		await paused(factory);
+		const good = await world.model(["Done."]);
+		await choose(factory, [silent, good]);
+		assert.deepEqual(await firstEnd(), ["finished"]);
+	});
+});
+
 // Two outages, one after the other: twice the time the others have.
 it("a session is told of each new model, also of one after a second outage", { timeout: 240_000 }, async () => {
 	const factory = await world.factory([NO_ANSWER]);

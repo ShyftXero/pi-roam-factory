@@ -14,6 +14,7 @@ import {
 	type ThingId,
 } from "@earendil-works/pi-roam/v1";
 import { CodingApp } from "@earendil-works/pi-roam/v1/coding";
+import type { ModelChoice } from "@earendil-works/pi-roam/v1/harness";
 import { SessionWorkspace } from "@earendil-works/pi-roam/v1/sessions";
 import { ids } from "@earendil-works/pi-roam/v1/testing";
 import {
@@ -79,6 +80,7 @@ export type State = {
 	tickets: Ticket[];
 	board: WorkItem[];
 	steps: StepSettings[];
+	fallbacks: ModelChoice[];
 	skillSets: SkillSet[];
 };
 
@@ -95,6 +97,7 @@ export function state(over: Partial<State> = {}): State {
 		tickets: [],
 		board: [],
 		steps: stepsOf([], SETTINGS),
+		fallbacks: [],
 		skillSets: [],
 		...over,
 	};
@@ -251,6 +254,7 @@ export async function shown(now: State, options: Options = {}): Promise<Shown> {
 					catalog: () => values.catalog.watch(self),
 					skillSets: () => standInValue(now.skillSets).watch(self),
 					steps: () => standInValue(now.steps).watch(self),
+					fallbacks: () => standInValue(now.fallbacks).watch(self),
 					figures: () => standInValue(now.figures ?? figuresOf(boardOf(thing), [], 0)).watch(self),
 					tickets: () => tickets.list(self, "tickets").value,
 					board: () => boards.get(thing)!.list(self, "board").value,

@@ -81,6 +81,37 @@ describe("the settings", () => {
 		await waitFor(() => assert.deepEqual(sent(), [["changeSettings", { model: OPUS }]]));
 	});
 
+	it("have as many fallback models as a person likes: added at the end, changed, moved up and removed", async () => {
+		const { serve } = withModels({ offered: [SONNET, OPUS], byDefault: null });
+		const LOW = { ...SONNET, thinking: "low" as const };
+		const { page, sent } = await open(state({ fallbacks: [SONNET, LOW] }), {
+			serve,
+			start: { components: [PICKER] },
+		});
+		const list = part("fallbacks", "");
+		assert.match(list.textContent, /Fallback 1claude-sonnet, thinking medium.*Fallback 2claude-sonnet, thinking low/);
+		await page.user.click(within(list).getByRole("button", { name: "none" }));
+		await page.user.click(within(list).getByRole("button", { name: /^Fallback 2/ }));
+		await page.user.click(within(list).getByRole("button", { name: SONNET.model }));
+		await page.user.click(within(list).getByRole("button", { name: "Move up" }));
+		await page.user.click(within(list).getByRole("button", { name: "Remove" }));
+		await waitFor(() =>
+			assert.deepEqual(sent(), [
+				["setFallbacks", { models: [SONNET, LOW, OPUS] }],
+				["setFallbacks", { models: [SONNET, OPUS] }],
+				["setFallbacks", { models: [LOW, SONNET] }],
+				["setFallbacks", { models: [SONNET] }],
+			]),
+		);
+	});
+
+	it("show a reader the fallback models, and nothing to change them with", async () => {
+		await open(state({ fallbacks: [SONNET] }), { ticks: VIEWER });
+		const list = part("fallbacks", "");
+		assert.match(list.textContent, /Fallback 1/);
+		assert.deepEqual(within(list).getAllByRole("button").length, 1);
+	});
+
 	it("say below the question for which repositories it holds, and what always asks", async () => {
 		const names = ["acme/emails", "acme/search", "acme/shop", "acme/stock"];
 		const holds = async (count: number, ticks?: typeof VIEWER) => {

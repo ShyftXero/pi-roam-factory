@@ -19,6 +19,7 @@ import { HOW, SCORE } from "./app-links.ts";
 import { Differences } from "./code-differences.tsx";
 import { AsFiles } from "./code-rows.tsx";
 import type { FactoryKind, Settings } from "./contract.ts";
+import { FallbackModels } from "./fallback-models.tsx";
 import { GeneralRows } from "./general-rows.tsx";
 import look from "./look.module.css";
 import { isLookBackOfAnother } from "./look-back-id.ts";
@@ -30,7 +31,15 @@ import { StartAppLine } from "./start-app.tsx";
 import { StepList } from "./step-settings.tsx";
 
 /** What the settings read. */
-export const SETTINGS_READ = ["settings", "loops", "repositories", "catalog", "steps", "skillSets"] as const;
+export const SETTINGS_READ = [
+	"settings",
+	"loops",
+	"repositories",
+	"catalog",
+	"steps",
+	"fallbacks",
+	"skillSets",
+] as const;
 
 /** While they load. */
 const NO_LOOPS: LoopsHere = { loops: [] };
@@ -43,7 +52,7 @@ export function FactorySettings({
 }: ThingSettingsProps<typeof FactoryKind, typeof SETTINGS_READ>) {
 	const { t } = useMessages(messages);
 	const links = useLinks();
-	const { settings, loops, repositories, catalog, steps, skillSets } = held.data;
+	const { settings, loops, repositories, catalog, steps, fallbacks, skillSets } = held.data;
 	const loaded = useLoopsAt(workspace);
 	const there = loaded ?? NO_LOOPS;
 	const own = { ...there, loops: there.loops.filter(({ loop }) => !isLookBackOfAnother(loop, thing)) };
@@ -54,6 +63,7 @@ export function FactorySettings({
 			<Differences may={may} now={now} own={own} />
 			<PlaceRow location={settings.location} may={may} workspace={workspace} />
 			<ModelRow may={may} model={settings.model} workspace={workspace} />
+			<FallbackModels may={may} models={fallbacks} workspace={workspace} />
 			<Repositories catalog={catalog} located={settings.location !== null} may={may} repositories={repositories} />
 			<MergeRule may={may} repositories={repositories} rule={settings.merge} />
 			<StepList loops={loops} may={may} steps={steps} tries={settings.tries} workspace={workspace} />

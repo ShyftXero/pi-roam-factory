@@ -11,8 +11,8 @@ import {
 	type Tx,
 } from "@earendil-works/pi-roam/v1";
 import type { ModelChoice } from "@earendil-works/pi-roam/v1/harness";
-import { type Found, modelOf } from "./no-session.ts";
-import type { Desk } from "./session-run.ts";
+import { next, type Picked, type Plan, pick } from "./model-plan.ts";
+import type { Asked, Desk } from "./session-run.ts";
 import { goOn, hold } from "./store-acts.ts";
 import type { Parts } from "./store-parts.ts";
 import type { FactoryLine } from "./tables.ts";
@@ -24,12 +24,27 @@ const LOOK_MS = 5000;
 /** How long before its end a pause is made longer. */
 const EARLY_MS = 20_000;
 
-/** The model chosen for a session now; `undefined`: none that can be used. */
+/** The models for a session's step, in order. */
+function planOf({ factory, step, fallbacks }: Asked): Plan {
+	return { workspace: factory.workspace, model: step.model, fallbacks };
+}
+
+/** The model chosen for a session now; `undefined`: none that can be used, or each gave no answer lately. */
 export async function modelNow(desk: Pick<Desk, "read">, ctx: Ctx<PiRoamPrincipal>): Promise<ModelChoice | undefined> {
 	const asked = await desk.read(ctx);
 	if (asked === undefined) return undefined;
-	const found = await modelOf({ workspace: asked.factory.workspace, model: asked.step.model }, ctx);
+	const found = await pick(planOf(asked), ctx);
 	return found.kind === "ready" ? found.model : undefined;
+}
+
+/** The model to go on with after `failed` gave no answer; `undefined`: there is no other. */
+export async function modelAfter(
+	desk: Pick<Desk, "read">,
+	failed: ModelChoice | null,
+	ctx: Ctx<PiRoamPrincipal>,
+): Promise<ModelChoice | undefined> {
+	const asked = await desk.read(ctx);
+	return asked && next(planOf(asked), failed, ctx);
 }
 
 /** The model a session works with, once there is one; `undefined`: its work is no longer wanted. */
@@ -41,16 +56,16 @@ export async function modelThere(
 	for (; ; await sleep(LOOK_MS, ctx)) {
 		const asked = await desk.read(ctx);
 		if (asked === undefined || (await desk.halted(ctx))) return undefined;
-		const found = await modelOf({ workspace: asked.factory.workspace, model: asked.step.model }, ctx);
+		const found = await pick(planOf(asked), ctx);
 		await noted(parts, asked.factory, found, ctx);
-		if (found.kind === "ready") return found.model;
+		if (found.kind === "ready" || found.kind === "resting") return found.model;
 	}
 }
 
 /** Has the factory stand still while there is no model, and go on once there is one. */
-async function noted(parts: Parts, row: FactoryLine, found: Found, ctx: Ctx<PiRoamPrincipal>): Promise<void> {
+async function noted(parts: Parts, row: FactoryLine, found: Picked, ctx: Ctx<PiRoamPrincipal>): Promise<void> {
 	const { factory, pause, pausedUntil } = row;
-	if (found.kind === "ready") {
+	if (found.kind === "ready" || found.kind === "resting") {
 		if (waitsForModel(pause)) await parts.tx(async (tx) => goOn(parts, tx, factory), ctx);
 		return;
 	}

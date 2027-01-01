@@ -33,6 +33,7 @@ const ANSWERS = {
 	changeRepository: "nothing",
 	changeLoop: "nothing",
 	changeStep: "nothing",
+	setFallbacks: "nothing",
 	addSkillSet: "nothing",
 	removeSkillSet: "nothing",
 	takeNewestSkills: "nothing",

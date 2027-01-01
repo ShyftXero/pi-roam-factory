@@ -2,7 +2,7 @@
 // how long it may take. Data only, with the one place that says what holds.
 
 import { arr, int, method, nul, obj, oneOf, opt, type Static, str, union } from "@earendil-works/pi-roam/v1";
-import { type ModelChoice, ThinkingLevel } from "@earendil-works/pi-roam/v1/harness";
+import { ModelChoice, ThinkingLevel } from "@earendil-works/pi-roam/v1/harness";
 import type { ModelId, ProviderId } from "@earendil-works/pi-roam/v1/providers";
 import type { Task } from "./engine/shapes.ts";
 
@@ -52,8 +52,10 @@ export type StepChange = Static<typeof StepChange>;
 export const stepState = {
 	/** One of each step, in the order of `STEPS`. */
 	steps: arr(StepSettings),
+	/** The models to go on with when a step's own can't be used, the first one first. */
+	fallbacks: arr(ModelChoice),
 };
-export const stepMethods = { changeStep: method(StepChange) };
+export const stepMethods = { changeStep: method(StepChange), setFallbacks: method(obj({ models: arr(ModelChoice) })) };
 
 /** What holds for a step once the empty places are filled. */
 export type StepInEffect = {

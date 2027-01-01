@@ -9,7 +9,7 @@ import type { RunProgram } from "./engine/run.ts";
 import { askEngine, cloneOf, type Engine, engineSettings } from "./engine-call.ts";
 import { type EngineFailure, type KeptCheck, shownWarning } from "./engine-kept.ts";
 import { Check, Find } from "./jobs.ts";
-import { modelOf } from "./no-session.ts";
+import { modelWarning } from "./model-plan.ts";
 import { crashed, MACHINE, machineLines } from "./rows.ts";
 import { placeKey } from "./schedule.ts";
 import { noteSignIn } from "./sign-in.ts";
@@ -44,11 +44,11 @@ export function checkJob(parts: Parts) {
 				return stored({ warnings: seen.warnings, machine: seen.machine });
 			};
 			const said = await askEngine(reach, factory, look, ctx);
-			const model = await modelOf(factory, ctx);
-			if (said.kind === "failed" || model.kind === "ready") return said;
+			const warning = await modelWarning(factory, ctx);
+			if (said.kind === "failed" || warning === undefined) return said;
 			return {
 				...said,
-				answer: { ...said.answer, warnings: [{ text: model.why, url: null }, ...said.answer.warnings] },
+				answer: { ...said.answer, warnings: [{ text: warning, url: null }, ...said.answer.warnings] },
 			};
 		},
 		finish: async (outcome, own) => {

@@ -15,6 +15,7 @@ import {
 	type WorkspaceId,
 } from "@earendil-works/pi-roam/v1";
 import type { MachineId } from "@earendil-works/pi-roam/v1/environments";
+import type { ModelChoice } from "@earendil-works/pi-roam/v1/harness";
 import { type ServerRuntime, Things } from "@earendil-works/pi-roam/v1/server";
 import { fenced } from "../shared/fence/close.ts";
 import { none } from "../shared/none.ts";
@@ -47,6 +48,8 @@ export type Asked = {
 	readonly ticket: { readonly title: string; readonly text: string } | null;
 	/** What holds for its step. */
 	readonly step: StepInEffect;
+	/** What to go on with when the step's model can't be used. */
+	readonly fallbacks: readonly ModelChoice[];
 };
 
 /** What a run needs of the store. */
@@ -70,7 +73,7 @@ export async function runSession(
 	if (asked === undefined || (await desk.halted(ctx))) return "stopped";
 	let { session } = asked.row;
 	if (session === NO_WORKSPACE) {
-		session = await makeSession(host, newSession(asked), ctx);
+		session = await makeSession(host, newSession(asked, await modelFor(asked, desk, ctx)), ctx);
 		await desk.made(session, ctx);
 	}
 	const { person, workspace } = asked.factory;
@@ -90,11 +93,20 @@ export async function runSession(
 }
 
 /** Where the session of a piece of work starts. */
-function newSession({ row, factory, step }: Asked): NewSession {
+function newSession({ row, factory }: Asked, model: ModelChoice | null): NewSession {
 	const { person, workspace, location } = factory;
 	if (location === null) throw new Error(NO_PLACE);
 	const at = { machine: location.machine, folder: folderOfSession(row) };
-	return { person, workspace, title: row.title, location: at, model: step.model, run: row.run };
+	return { person, workspace, title: row.title, location: at, model, run: row.run };
+}
+
+/** What it starts with: the step's own model, unless a fallback has to take its place. */
+async function modelFor(
+	{ step, fallbacks }: Asked,
+	desk: Desk,
+	ctx: Ctx<PiRoamPrincipal>,
+): Promise<ModelChoice | null> {
+	return fallbacks.length === 0 ? step.model : ((await desk.chosen?.(ctx)) ?? step.model);
 }
 
 /** Where a session starts: a review in the folder above its worktree. */

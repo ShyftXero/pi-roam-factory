@@ -160,6 +160,7 @@ export function told(scene: Scene, request: Parameters<typeof shop>[0], place: P
 			board: { rows: rows.sort((a, b) => b.since - a.since), moreAfter: false },
 			figures: figuresOf(rows, [], 0),
 			steps: stepsOf(STEPS, { ...SETTINGS, model: place.model }),
+			fallbacks: [],
 			skillSets: [],
 		} satisfies EveryValue,
 		history: HISTORY,

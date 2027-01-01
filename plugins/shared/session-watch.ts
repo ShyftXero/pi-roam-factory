@@ -42,6 +42,8 @@ export type WatchDesk = {
 	readonly model?: (ctx: Ctx<PiRoamPrincipal>) => Promise<ModelChoice | undefined>;
 	/** The model chosen for it now, if it can be used. */
 	readonly chosen?: (ctx: Ctx<PiRoamPrincipal>) => Promise<ModelChoice | undefined>;
+	/** Its model, `failed`, gave no answer: the one to go on with at once. Left out or `undefined`: there is no other. */
+	readonly fallback?: (failed: ModelChoice | null, ctx: Ctx<PiRoamPrincipal>) => Promise<ModelChoice | undefined>;
 	/** Its model answered again, or it has another one now. */
 	readonly reached?: (ctx: Ctx<PiRoamPrincipal>) => Promise<unknown>;
 };
@@ -111,6 +113,8 @@ class Watch {
 	#gotModel = false;
 	#workedMs = 0;
 	#quiet = 0;
+	/** How often it left each model, by its name. */
+	readonly #left = new Map<string, number>();
 
 	constructor(host: ServerRuntime["host"], desk: WatchDesk, watched: Watched, ctx: Own) {
 		this.#host = host;
@@ -189,9 +193,26 @@ class Watch {
 		const { session } = this.#watched;
 		const model = await this.#desk.chosen?.(this.#ctx);
 		if (model === undefined || isSame(model, failed)) return false;
+		this.#leaves(failed);
 		await giveModel(session, { conversation, model }, this.#ctx);
 		await this.#tellToGoOn("You have another model now.");
 		return true;
+	}
+
+	/** Goes on with a fallback at once, where there is one; answers whether. Nothing else has to wait for that. */
+	async #fallsBack({ conversation }: Unreachable, failed: ModelChoice | null): Promise<boolean> {
+		const model = await this.#desk.fallback?.(failed, this.#ctx);
+		if (model === undefined || isSame(model, failed)) return false;
+		this.#leaves(failed);
+		await giveModel(this.#watched.session, { conversation, model }, this.#ctx);
+		await this.#tellToGoOn("You have another model now.");
+		this.#quiet = 0;
+		return true;
+	}
+
+	/** Counts that it left `model`, so that it doesn't go round and round for ever. */
+	#leaves(model: ModelChoice | null): void {
+		this.#left.set(nameOf(model), (this.#left.get(nameOf(model)) ?? 0) + 1);
 	}
 
 	/**
@@ -201,6 +222,8 @@ class Watch {
 	async #goOnLater(now: Unreachable): Promise<Ended | undefined> {
 		const { session } = this.#watched;
 		const failed = await modelIn(session, this.#ctx);
+		if ((this.#left.get(nameOf(failed)) ?? 0) > RETRIES) return "failed";
+		if (await this.#fallsBack(now, failed)) return undefined;
 		const { times, until: goesOn } = await this.#desk.unreachable(now.why, this.#ctx);
 		this.#wasUnreachable = true;
 		if (times > RETRIES) return "failed";
@@ -301,6 +324,11 @@ async function modelIn(session: SessionId, ctx: Own): Promise<ModelChoice | null
 /** Whether both are one model, however hard each thinks. */
 function isSame({ provider, model }: ModelChoice, other: ModelChoice | null): boolean {
 	return other?.provider === provider && other.model === model;
+}
+
+/** A model's name to count by. */
+function nameOf(model: ModelChoice | null): string {
+	return model === null ? "" : `${model.provider} ${model.model}`;
 }
 
 /** Has a conversation of the session go on with `model`. */

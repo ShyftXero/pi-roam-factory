@@ -16,6 +16,11 @@ const MODEL_GONE =
 /** Why no session can be made without a model: `none` is chosen, or the chosen one is `gone`. */
 export const MODEL_WHY = { none: NO_MODEL, gone: MODEL_GONE } as const;
 
+/** What a repository's check says while a fallback, `model`, stands in for a chosen one that can't be used. */
+export function modelReplaced(model: string): string {
+	return `The model chosen for the agents can't be used, so they work with the fallback ${model}. Choose another one in the factory's settings.`;
+}
+
 /** Whether `pause` lasts until a person chose a model. */
 export function waitsForModel(pause: string): boolean {
 	return pause === NO_MODEL || pause === MODEL_GONE;
@@ -212,6 +217,14 @@ export const pageTexts = {
 		`${model}, Pi's default for new sessions. You can choose another one later in the settings.`,
 	modelMissing: "Choose a model for the agents.",
 	noModel: "No model chosen: the agents take Pi's default for new sessions, and can't start without one.",
+	fallbacks: "Fallback models",
+	fallbacksLine:
+		"When the agents' model can't be used or gives no answer, they go on with the first of these that can. Then the next. They hold for every step.",
+	fallbackAt: (place: number) => `Fallback ${place}`,
+	fallbackAdd: "Add a fallback model",
+	fallbackAddLine: "Choose a model here to add it at the end.",
+	fallbackUp: "Move up",
+	fallbackRemove: "Remove",
 	stepsTitle: "Steps",
 	stepsLine: "Who works on each step, and how long. What a step leaves open is as in every step.",
 	stepAll: "Every step",

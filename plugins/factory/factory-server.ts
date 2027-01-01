@@ -22,6 +22,7 @@ import { startFolder, usable } from "../shared/machine-use.ts";
 import { type FactoryId, FactoryKind, LOOPS, PRESETS } from "./contract.ts";
 import { figuresOf } from "./figures.ts";
 import { isLookBackOfAnother, lookBackOf } from "./look-back-id.ts";
+import { wake } from "./model-plan.ts";
 import { mustHaveModels } from "./no-session.ts";
 import { FactoryStore } from "./own.server.ts";
 import { PictureStore } from "./picture-store.server.ts";
@@ -109,13 +110,15 @@ function openHeld({
 		asks: self.liveQuery(store.asks.of, one, { first: ROWS_MAX }),
 		ownLoops: self.liveQuery(others.of.of, { workspace }, { first: ROWS_MAX }),
 		steps: self.liveQuery(stepStore.set.of, one, { first: ROWS_MAX }),
+		fallbacks: self.liveQuery(stepStore.fallbacks.of, one, { first: 1 }),
 		skillSets: self.liveQuery(skillStore.sets.of, one, { first: ROWS_MAX }),
 	};
 }
 
 /** What its pages show. */
 function stateOf(held: Held) {
-	const { factory, self, store, kept, loops, repositories, runs, works, asks, ownLoops, steps, skillSets } = held;
+	const { factory, self, store, kept, loops, repositories, runs, works, asks, ownLoops, steps, fallbacks, skillSets } =
+		held;
 	const one = { factory };
 	return {
 		settings: () => self.derive([kept], ([{ rows }]) => rowOf(rows).settings),
@@ -123,6 +126,7 @@ function stateOf(held: Held) {
 		catalog: () => self.derive([kept], ([{ rows }]) => rowOf(rows).catalog),
 		pause: () => self.derive([kept], ([{ rows }]) => rowOf(rows).pause),
 		steps: () => self.derive([steps, kept], ([set, { rows }]) => stepsOf(set.rows, rowOf(rows).settings)),
+		fallbacks: () => self.derive([fallbacks], ([{ rows }]) => rows[0]?.models ?? []),
 		loops: () => self.derive([loops], ([{ rows }]) => rows),
 		preset: () =>
 			self.derive([loops, ownLoops], ([{ rows }, own]) => {
@@ -147,8 +151,9 @@ function stateOf(held: Held) {
 }
 
 /** Which loops run, and when. */
-function loopMembers({ factory, workspace, store, others, kept, steps, ownLoops }: Held) {
+function loopMembers({ factory, workspace, store, others, kept, steps, fallbacks, ownLoops }: Held) {
 	const mayRun = async (loops: readonly string[], ctx: Ctx<PiRoamPrincipal>) => {
+		if ((fallbacks.value.rows[0]?.models ?? []).length > 0) return;
 		const set = stepsOf(steps.value.rows, rowOf(kept.value.rows).settings);
 		const theirs = LOOPS.filter((loop) => loops.includes(loop)).map((loop) => inEffect(set, loop).model);
 		await mustHaveModels(workspace, theirs, ctx);
@@ -241,9 +246,10 @@ function pictureMembers({ factory }: Held) {
 }
 
 /** Its settings and its repositories. */
-function settingMembers({ factory, workspace, caller, store, stepStore, kept }: Held) {
+function settingMembers({ factory, workspace, caller, store, stepStore, kept, fallbacks }: Held) {
 	return {
 		changeSettings: async (change, ctx) => {
+			if (change.model) wake(change.model);
 			if (change.location === undefined) return store.change({ factory, change }, ctx);
 			const location = await usable(workspace, change.location, caller, ctx);
 			return store.change({ factory, change, moved: { location, person: personOf(caller) } }, ctx);
@@ -255,6 +261,16 @@ function settingMembers({ factory, workspace, caller, store, stepStore, kept }: 
 				{ factory: store, steps: stepStore },
 				ctx,
 			),
+		setFallbacks: async ({ models }, ctx) => {
+			// Only what is new here: one that stood here already and gave no answer goes on resting.
+			const before = fallbacks.value.rows[0]?.models ?? [];
+			for (const each of models)
+				if (!before.some(({ provider, model }) => provider === each.provider && model === each.model)) wake(each);
+			await stepStore.setFallbacks({ factory, models }, ctx);
+			// As after a change of the model itself: a pause ends, and every repository is checked anew.
+			await store.change({ factory, change: { model: rowOf(kept.value.rows).settings.model } }, ctx);
+			return null;
+		},
 		findRepositories: (ctx) => store.find({ factory }, ctx),
 		checkRepository: (args, ctx) => store.check({ factory, ...args }, ctx),
 		addRepository: async ({ repository, folder }, ctx) => {
