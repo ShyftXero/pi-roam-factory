@@ -12,7 +12,7 @@ import { commitWith, type PlayedCommit } from "./played-checks.ts";
 import { FILES, type PlayedFile, withChanges } from "./played-files.ts";
 import { git } from "./played-git.ts";
 import { glanceAnswer } from "./played-glance.ts";
-import { type PlayedBlocker, restIssue, restPull, withRefusals } from "./played-issues.ts";
+import { type PlayedBlocker, pageOf, restIssue, restPull, withRefusals } from "./played-issues.ts";
 import { asGhGivesIt } from "./played-log.ts";
 import { answerIn, commentOn, dated, type Edited } from "./played-threads.ts";
 
@@ -110,6 +110,7 @@ export class PlayedGitHub {
 	viewer = OWNER;
 	/** What was set on commits, the oldest first. */
 	readonly statuses: approval.PlayedStatus[] = [];
+	readonly #moments = new approval.Moments();
 	pageSize = 50;
 	/** What GitHub's clock says when a pull request is opened. */
 	clockSays = "2026-12-22T09:00:00Z";
@@ -324,6 +325,7 @@ export class PlayedGitHub {
 			const pull = [...this.pulls.values()].find(({ number }) => given.pull === `pull-${number}`);
 			return { data: { node: { reviewThreads: pull && dated(pull.reviewThreads) } } };
 		}
+		const size = this.pageSize;
 		if (question.includes("viewer {")) {
 			const viewer = { login: this.viewer, name: "Dana", databaseId: 42 };
 			return { data: { viewer, repository: this.repository } };
@@ -331,20 +333,20 @@ export class PlayedGitHub {
 		if (question.includes("issues(states: OPEN")) {
 			const wanted = (issue: PlayedIssue) => issue.open && issue.labels.includes(given.label ?? "");
 			const issues = [...this.issues.values()].filter(wanted).map(({ labels, open, ...fields }) => fields);
-			return withRefusals(this.#page("issues", issues, given.after), issues);
+			return withRefusals(pageOf("issues", issues, { after: given.after, size }), issues);
 		}
 		const pulls = [...this.pulls.values()].filter((pull) => pull.ended === null);
-		return this.#page(
+		return pageOf(
 			"pullRequests",
 			pulls.map(
 				({ ended, endedAt, onceApproved, events, reviewThreads: { pageInfo, nodes: threads }, ...fields }) => ({
 					...approval.withIds(fields),
-					...(question.includes("timelineItems") && { timelineItems: { nodes: events } }),
+					timelineItems: { nodes: events },
 					id: `pull-${fields.number}`,
 					reviewThreads: { pageInfo, nodes: threads.map(({ isResolved }) => ({ isResolved })) },
 				}),
 			),
-			given.after,
+			{ after: given.after, size },
 		);
 	}
 
@@ -358,13 +360,6 @@ export class PlayedGitHub {
 		for (const pull of this.pulls.values())
 			for (const thread of pull.reviewThreads.nodes) if (thread.id === id) thread.isResolved = true;
 		return { data: { resolveReviewThread: { thread: { isResolved: true } } } };
-	}
-
-	#page(name: string, entries: readonly unknown[], after = "0"): object {
-		const start = Number(after);
-		const end = start + this.pageSize;
-		const pageInfo = { hasNextPage: end < entries.length, endCursor: String(end) };
-		return { data: { repository: { [name]: { pageInfo, nodes: entries.slice(start, end) } } } };
 	}
 
 	#rest(args: readonly string[], stdin: string): unknown {
@@ -388,7 +383,13 @@ export class PlayedGitHub {
 			[/^commits\/(\w+)\/statuses\?/, (head) => [this.statuses.filter((each) => each.head === head).reverse()]],
 			[
 				/^statuses\/(\w+)$/,
-				(head) => this.statuses.push({ head, creator: { login: this.viewer }, ...JSON.parse(stdin) }),
+				(head) =>
+					this.statuses.push({
+						head,
+						creator: { login: this.viewer },
+						created_at: this.#moments.after(this.clockSays),
+						...JSON.parse(stdin),
+					}),
 			],
 			[/^pulls\/(\d+)\/merge$/, (number) => this.#merge(the(this.pulls, number), JSON.parse(stdin))],
 		];
@@ -449,10 +450,11 @@ export class PlayedGitHub {
 	#review(pull: PlayedPull, sent: SentReview): unknown {
 		const state = approval.stateOfReview(pull, this.viewer, sent.event);
 		const known = this.reviews.get(pull.number) ?? [];
-		this.reviews.set(pull.number, [...known, { user: { login: this.viewer }, ...sent, state }]);
-		const minute = String(pull.own.nodes.length).padStart(2, "0");
+		const submittedAt = this.#moments.after(this.clockSays);
+		const posted = { user: { login: this.viewer }, ...sent, state, submitted_at: submittedAt };
+		this.reviews.set(pull.number, [...known, posted]);
 		const review = said(this.viewer, state, { head: sent.commit_id, body: sent.body });
-		pull.own.nodes.push({ ...review, submittedAt: `2026-12-22T11:${minute}:00Z` });
+		pull.own.nodes.push({ ...review, submittedAt });
 		for (const { path, line, body } of sent.comments ?? []) {
 			const id = `thread-${pull.reviewThreads.nodes.length + 1}`;
 			const comments = nodes(by(this.viewer, body));

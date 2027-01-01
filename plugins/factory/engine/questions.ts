@@ -53,7 +53,7 @@ query($owner: String!, $name: String!, $label: String!, $after: String) {
   }
 }`;
 
-/** What tells whether an approval may stand: a list for each pull request, so it is asked for only where somebody approves. */
+/** What tells whether a review still holds, and an approval may stand. */
 const SINCE_ITS_REVIEW = `
         timelineItems(
           last: 100
@@ -72,7 +72,7 @@ fragment review on PullRequestReview {
   id state body submittedAt authorAssociation author { __typename login } commit { oid }
 }`;
 
-const pullsWith = (more: string) => `
+export const PULLS = `
 query($owner: String!, $name: String!, $after: String) {
   repository(owner: $owner, name: $name) {
     pullRequests(states: OPEN, first: 25, after: $after, orderBy: {field: CREATED_AT, direction: ASC}) {
@@ -99,14 +99,11 @@ query($owner: String!, $name: String!, $after: String) {
         reviews(last: 100) { nodes { ...review } }
         latestOpinionatedReviews(writersOnly: true, first: 100) { pageInfo { hasNextPage } nodes { ...review } }
         comments(last: 100) { nodes { createdAt body authorAssociation author { __typename login } } }
-        reviewThreads(first: 100) { pageInfo { hasNextPage } nodes { isResolved } }${more}
+        reviewThreads(first: 100) { pageInfo { hasNextPage } nodes { isResolved } }${SINCE_ITS_REVIEW}
       }
     }
   }
 }${REVIEW}${CHECKS}`;
-
-export const PULLS = pullsWith("");
-export const PULLS_TO_APPROVE = pullsWith(SINCE_ITS_REVIEW);
 
 /** All that an approval goes by in one answer, so that nothing of it is older than the rest. */
 export const TO_APPROVE = `

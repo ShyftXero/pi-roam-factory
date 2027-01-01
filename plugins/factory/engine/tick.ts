@@ -122,9 +122,9 @@ class Tick {
 		if (await this.#sender.sendAll()) await this.#wait();
 		await this.#openPulls();
 		await this.#postReviews();
-		await takeBackWhatIsWrong(this.#marking(), this.#given);
+		const lost = await takeBackWhatIsWrong(this.#marking(), this.#given);
 		await markWhatPassed(this.#marking(), this.#given);
-		await this.#mergeAll();
+		await this.#mergeAll(lost);
 		await this.#closeWhatIsEmpty();
 		await this.#prepareFolders();
 		await this.#cleanUp();
@@ -265,11 +265,13 @@ class Tick {
 		if (closings.length > 0) await this.#wait();
 	}
 
-	async #mergeAll(): Promise<void> {
+	/** `lost`: the numbers of those whose old approval was just taken back. */
+	async #mergeAll(lost: ReadonlySet<number>): Promise<void> {
 		for (const [position, toDo] of this.#decision.merges.entries()) {
 			// One merge changes the branch the next one goes to.
 			if (position > 0) await this.#wait();
-			await this.#merge(toDo);
+			if (lost.has(toDo.item.number ?? 0)) this.#holdBack(toDo.item, "Its old approval was taken back just now.");
+			else await this.#merge(toDo);
 		}
 	}
 

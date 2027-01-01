@@ -3,14 +3,14 @@
 
 import type { Account } from "../accounts.ts";
 import { askGraphql, sendRest } from "./gh.ts";
-import { merge } from "./github.ts";
+import { merge, readPullNow } from "./github.ts";
 import { type Marking, troubleOf } from "./own-check.ts";
 import { approversOf, isOf } from "./own-logins.ts";
 import { DISMISS, TO_APPROVE } from "./questions.ts";
 import type { RunProgram } from "./run.ts";
 import { isPass, type TickInput, type Warn } from "./shapes.ts";
 import { as } from "./sign-in-as.ts";
-import { approvalIn, FOUND_SOMETHING, stampOf, whyTakenBack } from "./standing.ts";
+import { FOUND_SOMETHING, sinceItsReview, stampOf, whyTakenBack } from "./standing.ts";
 import type { Given, Pull, Repository, Standing } from "./things.ts";
 import { Trouble } from "./trouble.ts";
 
@@ -29,8 +29,8 @@ const WHY: Readonly<Record<Exclude<Standing, "may be given">, string>> = {
 	dismissed: "its approval was dismissed.",
 };
 
-/** A key that GitHub turns away with 403 may have asked too much: the program that makes a token hears no more than that. */
-const MAY_BE_A_PAUSE = /no sign-in as .*returned error: 403/;
+/** GitHub says with a 403 why it makes no token. Without a word of it, it may have been asked too much. */
+const MAY_BE_A_PAUSE = /no sign-in as .*returned error: 403(?!: \S)/;
 
 type Work = Pick<Marking, "run" | "repository">;
 type Merge = { readonly pull: Pull; readonly head: string; readonly wait: () => Promise<void> };
@@ -41,13 +41,20 @@ export async function letIn(work: Work, { pull, head, wait }: Merge): Promise<Le
 	if (pull.needsApproval) {
 		const approved = await approve(work, { ...pull, head }, wait);
 		if (approved.kind !== "done") return approved;
-	}
+	} else if (await isTurnedNow(run, repository, pull))
+		return { kind: "later", why: "It isn't merged yet: it was given another branch to go to a moment ago." };
 	const trouble = await troubleOf(merge(as(run, repository, "general"), repository, pull, head));
 	if (trouble === null) return { kind: "done" };
 	// What else holds it, such as a check that is missing, GitHub shows only now that it is approved.
 	if (pull.needsApproval && !trouble.retry)
 		return { kind: "later", why: `It is approved, but GitHub doesn't merge it yet: ${trouble.message}` };
 	return { kind: "refused", trouble };
+}
+
+/** GitHub refuses a merge of another commit by itself, but not one into another branch. */
+async function isTurnedNow(run: RunProgram, { name }: Repository, { number, base }: Pull): Promise<boolean> {
+	const now = await readPullNow(run, name, number);
+	return now.ending === null && now.base !== base;
 }
 
 /** By the first account that may and that GitHub doesn't refuse. Where GitHub asks for a pause, nobody else steps in. */
@@ -106,7 +113,7 @@ async function readNow(run: RunProgram, repository: Repository, pull: Pull): Pro
 	return {
 		isAsItWas: isOpen && isSame,
 		needsApproval: node.at("reviewDecision").maybe?.text === "REVIEW_REQUIRED",
-		...approvalIn(node, repository, pull.author),
+		...sinceItsReview(node, repository, pull.author),
 	};
 }
 
@@ -155,10 +162,11 @@ async function takeBack(
 
 /**
  * Of what the look showed, and where a review just found something to change. The factory merges nothing of that anyway, but
- * a person could, or GitHub by itself.
+ * a person could, or GitHub by itself. Returns the numbers of those that lost one: what the look showed holds no more.
  */
-export async function takeBackWhatIsWrong(marking: Marking, { loop }: TickInput): Promise<void> {
-	if (loop === "code") return;
+export async function takeBackWhatIsWrong(marking: Marking, { loop }: TickInput): Promise<ReadonlySet<number>> {
+	const lost = new Set<number>();
+	if (loop === "code") return lost;
 	const { pulls, decision } = marking;
 	const failed = new Set(decision.reviews.filter(({ verdict }) => !isPass(verdict)).map(({ pull }) => pull.number));
 	const all = pulls.flatMap((pull) =>
@@ -169,9 +177,12 @@ export async function takeBackWhatIsWrong(marking: Marking, { loop }: TickInput)
 		})),
 	);
 	for (const { pull, given, why } of all) {
-		const trouble = why === null ? null : await takeBack(marking, given, why);
-		if (trouble !== null) decision.warnings.push(notTakenBack(pull, given.by, why ?? "", trouble));
+		if (why === null) continue;
+		const trouble = await takeBack(marking, given, why);
+		if (trouble === null) lost.add(pull.number);
+		else decision.warnings.push(notTakenBack(pull, given.by, why, trouble));
 	}
+	return lost;
 }
 
 function notTakenBack({ number, url }: Pull, by: string, why: string, { message }: Trouble): Warn {

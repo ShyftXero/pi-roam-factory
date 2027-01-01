@@ -6,7 +6,7 @@ import { FINDINGS_IN_TEXT, isAnswer, isFinding, isReview } from "./marks.ts";
 import { overtakenIn } from "./overtaken.ts";
 import { isOurs } from "./own-logins.ts";
 import type { People } from "./people.ts";
-import { approvalIn } from "./standing.ts";
+import { sinceItsReview } from "./standing.ts";
 import {
 	BRANCH_PREFIX,
 	type Checks,
@@ -73,7 +73,7 @@ export async function pullIn(
 		// Until GitHub has compared it, no file is listed.
 		isEmpty: node.at("changedFiles").number === 0 && node.at("mergeable").text === "MERGEABLE",
 		needsApproval: node.at("reviewDecision").maybe?.text === "REVIEW_REQUIRED",
-		...approvalIn(node, repository, loginIn(node.at("author")) ?? "ghost"),
+		...sinceItsReview(node, repository, loginIn(node.at("author")) ?? "ghost"),
 		changesRequested: opinions.some(wantsChanges),
 		closes: closedIssues(node.at("closingIssuesReferences", "nodes"), repository.name),
 		threads: threads ? await threadsIn(threads.at("nodes"), repository, people) : [],

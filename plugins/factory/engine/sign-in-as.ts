@@ -12,7 +12,10 @@ import { Trouble } from "./trouble.ts";
 const MINT_MS = 60_000;
 const KEPT_MS = 45 * 60_000;
 
-/** `$1`: the app's number; `$2`: its key; `$3`: the repository. Prints GitHub's answer, which has the token. */
+/**
+ * `$1`: the app's number; `$2`: its key; `$3`: the repository. Prints GitHub's answer, which has the token. Why there is none
+ * GitHub says beside its number: a pause and an app that somebody suspended are both 403.
+ */
 const MINT = `set -eu
 app=$1 key=$2 repo=$3
 case $key in "~/"*) key=$HOME/\${key#"~/"} ;; esac
@@ -24,8 +27,14 @@ said=$(printf '{"alg":"RS256","typ":"JWT"}' | b64).$claims
 signed=$(printf '%s' "$said" | openssl dgst -sha256 -sign "$key" -binary | b64)
 [ -n "$signed" ] || { echo "its key $key can't be used" >&2; exit 1; }
 ask() {
-	printf 'Authorization: Bearer %s.%s\\n' "$said" "$signed" |
-		curl -sS -f -m 25 -H @- -H 'Accept: application/vnd.github+json' "$@"
+	got=$(printf 'Authorization: Bearer %s.%s\\n' "$said" "$signed" |
+		curl -sS -m 25 -w '\\n%{http_code}' -H @- -H 'Accept: application/vnd.github+json' "$@") || return 1
+	code=$(printf '%s\\n' "$got" | sed -n '$p')
+	got=$(printf '%s\\n' "$got" | sed '$d')
+	case $code in 2??) printf '%s\\n' "$got"; return 0 ;; esac
+	why=$(printf '%s' "$got" | tr '\\n' ' ' | sed -n 's/^[^"]*"message"[[:space:]]*:[[:space:]]*"\\([^"]*\\)".*/\\1/p' | cut -c1-120)
+	echo "returned error: $code\${why:+: $why}" >&2
+	return 1
 }
 found=$(ask "https://api.github.com/repos/$repo/installation") || { echo "it isn't installed on $repo" >&2; exit 1; }
 id=$(printf '%s' "$found" | tr ',{' '\\n\\n' | sed -n 's/^[[:space:]]*"id"[[:space:]]*:[[:space:]]*\\([0-9][0-9]*\\).*/\\1/p' | sed q)

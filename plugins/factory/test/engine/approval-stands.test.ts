@@ -16,8 +16,8 @@ import {
 } from "./approving.ts";
 import { by, HEAD_1, HEAD_2, OUTSIDER, OWNER, said } from "./played-github.ts";
 import { nameForASecondLook } from "./samples.ts";
-import { CHANGES, kinds, PASS, startOf } from "./shop.ts";
-import { REVIEWER } from "./signed-in.ts";
+import { CHANGES, kinds, PASS, Shop, startOf } from "./shop.ts";
+import { ALL, knows, REVIEWER } from "./signed-in.ts";
 
 const GIVEN = ["shop-review", HEAD_1, "APPROVED"];
 const TAKEN = ["shop-review", HEAD_1, "DISMISSED"];
@@ -110,13 +110,88 @@ describe("an approval is taken back", () => {
 			await passes(shop);
 			pull.own.nodes.push(said("shop-review[bot]", "APPROVED", { head: oid, body: stampOf(words) }));
 			await shop.tick("ship");
+			await shop.tick("ship");
 			assert.deepEqual(approvalsOf(shop), [["shop-review", oid, "DISMISSED"], GIVEN]);
 			assert.equal(pull.ended, "merged");
 		}
 	});
 });
 
+it("an old approval that is taken back in the look that was to merge doesn't set the work aside", async (t) => {
+	const { shop, pull } = shopOf(t, [REVIEWER]);
+	// GitHub counts it, so it seems that nothing is missing.
+	pull.own.nodes.push(said("shop-review[bot]", "APPROVED", { body: stampOf(HEAD_2) }));
+	Object.assign(pull, { reviewDecision: "APPROVED", mergeStateStatus: "CLEAN" });
+	shop.refusals.dismissPullRequestReview = { stderr: "gh: no (HTTP 422)" };
+	await passes(shop);
+	shop.refusals = {};
+	const { warnings } = await shop.tick("ship");
+	assert.deepEqual([shop.item(12).state, pull.ended], ["ready", null]);
+	assert.match(JSON.stringify(warnings), /Its old approval was taken back just now/);
+	await shop.tick("ship");
+	assert.deepEqual([approvalsOf(shop).at(-1), pull.ended], [GIVEN, "merged"]);
+});
+
 describe("another branch to go to", () => {
+	const FREE = { reviewDecision: null, mergeStateStatus: "CLEAN" };
+
+	it("ends a yes that GitHub held back, also where no approval is demanded there", async (t) => {
+		const { shop, pull } = shopOf(t, [REVIEWER], {
+			values: { ...BY_BUILDER, onceApproved: "BLOCKED" },
+			merge: "ask",
+		});
+		await passes(shop);
+		await shop.tick("ship");
+		await shop.answer("ship", 12, "merge", "Merge");
+		assert.equal(shop.item(12).state, "merging");
+		// So that no approval of the factory's is left that would tell of it.
+		pull.own.nodes = pull.own.nodes.filter(({ state }) => state !== "APPROVED");
+		retarget(shop, "release");
+		Object.assign(pull, FREE);
+		await shop.tick("ship");
+		assert.deepEqual([pull.ended, shop.item(12).state], [null, "ready"]);
+		assert.match(shop.item(12).note, /so it is reviewed again/);
+		assert.equal(startOf(await shop.tick("review")).task, "review");
+		await shop.finish("review", 12, PASS);
+		assert.deepEqual(kinds(await shop.tick("ship")), ["ask"]);
+	});
+
+	for (const [who, approve] of [
+		["an account", [REVIEWER]],
+		["nobody", []],
+	] as const)
+		it(`has it reviewed again where it merges by itself, with ${who} to approve and no approval demanded`, async (t) => {
+			const { shop, pull } = shopOf(t, approve, { values: by("shop-dev[bot]") });
+			await passes(shop);
+			retarget(shop, "release");
+			await shop.tick("ship");
+			assert.deepEqual([pull.ended, shop.item(12).state], [null, "ready"]);
+			assert.equal(startOf(await shop.tick("review")).task, "review");
+			await shop.finish("review", 12, PASS);
+			await shop.tick("ship");
+			assert.equal(pull.ended, "merged");
+		});
+
+	it("counts for the machine's own sign-in, too, and takes the card back that asks", async (t) => {
+		const shop = new Shop(t);
+		const pull = shop.addPull();
+		await passes(shop);
+		assert.deepEqual(kinds(await shop.tick("ship")), ["ask"]);
+		retarget(shop, "release");
+		await shop.answer("ship", 12, "merge", "Merge");
+		assert.deepEqual([pull.ended, shop.item(12).state], [null, "ready"]);
+		assert.deepEqual(kinds(await shop.tick("review")), ["start"]);
+	});
+
+	it("right before the merge stops it", async (t) => {
+		const { shop, pull } = shopOf(t, [], { values: by("shop-dev[bot]") });
+		await passes(shop);
+		meanwhile(shop, "api repos/acme/shop/pulls/12", () => void retarget(shop, "release"));
+		const { warnings } = await shop.tick("ship");
+		assert.deepEqual([pull.ended, shop.item(12).state], [null, "ready"]);
+		assert.match(JSON.stringify(warnings), /it was given another branch to go to a moment ago/);
+	});
+
 	for (const how of ["BaseRef", "AutomaticBase"] as const)
 		it(`after the review has it reviewed again before it is approved (${how})`, async (t) => {
 			const { shop, pull } = shopOf(t, [REVIEWER]);
@@ -168,6 +243,32 @@ describe("another branch to go to", () => {
 		meanwhile(shop, "id state isDraft", () => void retarget(shop, "release"));
 		await shop.tick("ship");
 		assert.deepEqual([approvalsOf(shop), pull.ended], [[], null]);
+	});
+
+	it("and back again right before the approval stops it, too", async (t) => {
+		const { shop, pull } = shopOf(t, [REVIEWER]);
+		await passes(shop);
+		meanwhile(shop, "id state isDraft", () => {
+			retarget(shop, "release");
+			retarget(shop, "main");
+			return undefined;
+		});
+		await shop.tick("ship");
+		assert.deepEqual([approvalsOf(shop), pull.ended], [[], null]);
+	});
+
+	it("before a review by the machine's own sign-in leaves that review as it is", async (t) => {
+		const shop = new Shop(t);
+		const pull = shop.addPull();
+		retarget(shop, "release");
+		shop.minutesATick = 20;
+		await passes(shop);
+		const accounts = { ...ALL, approve: [] };
+		shop.settings = { ...shop.settings, merge: "by-itself", accounts };
+		knows(shop, ...ALL.dev, ...ALL.review, ...ALL.general);
+		assert.deepEqual(kinds(await shop.tick("review")), []);
+		await shop.tick("ship");
+		assert.equal(pull.ended, "merged");
 	});
 
 	it("has an agent read what was only read before it came to GitHub", async (t) => {
@@ -229,26 +330,97 @@ describe("the reviewer's check", () => {
 	it("is set though somebody else set one of the same name, or GitHub can't say who", async (t) => {
 		for (const creator of [{ login: OWNER }, null]) {
 			const about = shopOf(t, [REVIEWER]);
-			about.shop.statuses.push({ head: HEAD_1, context: name, state: "success", creator });
+			about.shop.statuses.push({
+				head: HEAD_1,
+				context: name,
+				state: "success",
+				creator,
+				created_at: about.shop.clockSays,
+			});
 			await passes(about.shop);
 			assert.deepEqual(marks(about).at(-1), [own.login, "success"]);
 			assert.equal(about.shop.statuses.length, 2);
 		}
 	});
 
-	it("isn't set again where it says that already, and turns where the newest one doesn't", async (t) => {
-		const about = shopOf(t, [REVIEWER]);
-		const { shop } = about;
-		shop.statuses.push({ head: HEAD_1, context: name, state: "success", creator: own });
+	/** When something was said, in minutes from now. */
+	const at = (shop: Shop, minutes: number) => new Date(Date.parse(shop.clockSays) + minutes * 60_000).toISOString();
+	const refuses = (shop: Shop, minutes: number) =>
+		shop.statuses.push({
+			head: HEAD_1,
+			context: name,
+			state: "failure",
+			creator: own,
+			created_at: at(shop, minutes),
+		});
+	const wantsChanges = (shop: Shop, minutes: number) =>
+		shop.reviews.get(12)!.push({
+			...{ user: own, commit_id: HEAD_1, body: "VERDICT: fix", state: "CHANGES_REQUESTED" },
+			submitted_at: at(shop, minutes),
+		});
+
+	it("isn't set again where it says that already", async (t) => {
+		const { shop } = shopOf(t, [REVIEWER]);
+		shop.statuses.push({ head: HEAD_1, context: name, state: "success", creator: own, created_at: shop.clockSays });
 		await passes(shop);
 		assert.equal(shop.statuses.length, 1);
-		shop.statuses.push({ head: HEAD_1, context: name, state: "failure", creator: own });
+	});
+
+	/** What the check says after some looks, once its app refused the commit after the review. */
+	async function afterRefusal(t: TestContext, values: typeof BY_BUILDER, refuse: (shop: Shop) => void) {
+		const about = shopOf(t, [REVIEWER], { values });
+		const { shop } = about;
+		await passes(shop);
+		assert.deepEqual(marks(about), [[own.login, "success"]]);
 		shop.onHold = ["acme/shop#12"];
-		for (let i = 0; i < 2; i++) await shop.tick("ship");
-		assert.deepEqual(
-			marks(about).map(([, state]) => state),
-			["success", "failure", "success"],
-		);
+		refuse(shop);
+		for (let i = 0; i < 3; i++) await shop.tick("ship");
+		assert.equal(shop.item(12).state, "ready");
+		return marks(about).map(([, state]) => state);
+	}
+
+	it("stays red where its app refused the commit after the review, by the check or by asking for changes", async (t) => {
+		const another = { ...by(OWNER), ...DEMANDED, headRefName: "my-own" };
+		for (const values of [BY_BUILDER, another]) {
+			assert.deepEqual(await afterRefusal(t, values, (shop) => refuses(shop, 1)), ["success", "failure"]);
+			const words = await afterRefusal(t, values, (shop) => {
+				// Without a check, only these words speak against it.
+				shop.statuses.length = 0;
+				wantsChanges(shop, 1);
+			});
+			assert.deepEqual(words, []);
+		}
+	});
+
+	it("turns green by a review that passed after the refusal, and by none that the factory only repeats", async (t) => {
+		const about = shopOf(t, [REVIEWER]);
+		const { shop } = about;
+		await shop.tick("review");
+		shop.reviews.set(12, []);
+		refuses(shop, 1);
+		wantsChanges(shop, 2);
+		await shop.finish("review", 12, PASS);
+		assert.deepEqual(marks(about).at(-1), [own.login, "success"]);
+
+		refuses(shop, 1);
+		// It was read before it was sent: that stands on GitHub already, and isn't news.
+		const body = `<!-- factory:review head=${HEAD_1} verdict=pass begun=${HEAD_1} -->`;
+		shop.reviews.set(12, [{ user: own, commit_id: HEAD_1, body, state: "COMMENTED", submitted_at: shop.clockSays }]);
+		shop.items = shop.items.map((item) => ({ ...item, state: "found" as const, sent: HEAD_1 }));
+		await shop.tick("review");
+		assert.deepEqual([shop.item(12).state, marks(about).at(-1)], ["ready", [own.login, "failure"]]);
+	});
+
+	it("isn't set by the shipping look where the app's newest review found something", async (t) => {
+		const about = shopOf(t, [REVIEWER]);
+		const { shop } = about;
+		await passes(shop);
+		shop.statuses.length = 0;
+		shop.onHold = ["acme/shop#12"];
+		const body = `<!-- factory:review head=${HEAD_1} verdict=changes begun=2026-12-22T10:30:00Z -->`;
+		shop.reviews.get(12)!.push({ user: own, commit_id: HEAD_1, body, state: "COMMENTED", submitted_at: at(shop, 1) });
+		await shop.tick("ship");
+		assert.deepEqual(marks(about), []);
 	});
 
 	it("waits for the owner, where the review tells them alone of something in another's change", async (t) => {

@@ -119,6 +119,8 @@ export type Pull = {
 	/** It changes no file. */
 	readonly isEmpty: boolean;
 	readonly needsApproval: boolean;
+	/** It was given another branch to go to since its newest review began. */
+	readonly isTurned?: true;
 	/** What the factory's own approval comes to (`standing.ts`); left out: none is demanded or stands, or nobody gives one. */
 	readonly approval?: Approval;
 	readonly changesRequested: boolean;
@@ -133,8 +135,8 @@ export type Pull = {
 	readonly leftAlone: string | null;
 };
 
-/** `head`: null when GitHub has the pull request no longer. */
-export type PullNow = { readonly ending: Ending | null; readonly head: string | null };
+/** `head` and `base`: null when GitHub has the pull request no longer. */
+export type PullNow = { readonly ending: Ending | null; readonly head: string | null; readonly base: string | null };
 
 /** The pull request that work on a branch became. */
 export type PullBehind = {

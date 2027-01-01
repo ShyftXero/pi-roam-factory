@@ -4,10 +4,10 @@ import type { Accounts } from "../accounts.ts";
 import type { Answer } from "./answer.ts";
 import { askGraphql, askGraphqlParts, askIfThere, askRest, askRestPages, sendRest } from "./gh.ts";
 import { loginIn } from "./login.ts";
-import { hasAccounts, hasApprovers } from "./own-logins.ts";
+import { hasAccounts } from "./own-logins.ts";
 import type { People } from "./people.ts";
 import { checksOf, hasLabel, pullIn } from "./pull.ts";
-import { ISSUES, PULLS, PULLS_TO_APPROVE, REPOSITORY, THREADS } from "./questions.ts";
+import { ISSUES, PULLS, REPOSITORY, THREADS } from "./questions.ts";
 import type { RunProgram } from "./run.ts";
 import type { Item, PullToOpen, RepositoryEntry } from "./shapes.ts";
 import type { Ending, Issue, Pull, PullBehind, PullNow, Repository } from "./things.ts";
@@ -144,8 +144,7 @@ export async function readOpenPulls(
 	people: People,
 ): Promise<readonly Pull[]> {
 	const pulls: Pull[] = [];
-	const question = hasApprovers(repository) ? PULLS_TO_APPROVE : PULLS;
-	for (const node of await everyPage(run, question, "pullRequests", repository.name, {}))
+	for (const node of await everyPage(run, PULLS, "pullRequests", repository.name, {}))
 		pulls.push(await pullIn(node, await readThreads(run, node), repository, label, people));
 	return pulls;
 }
@@ -171,9 +170,10 @@ export async function readIssueEnding(
 
 export async function readPullNow(run: RunProgram, repository: string, number: number): Promise<PullNow> {
 	const pull = await askIfThere(run, `repos/${repository}/pulls/${number}`);
-	if (pull === null) return { ending: "closed", head: null };
+	if (pull === null) return { ending: "closed", head: null, base: null };
 	const closed = pull.at("state").text === "open" ? null : "closed";
-	return { ending: pull.at("merged").flag ? "merged" : closed, head: pull.at("head", "sha").text };
+	const [head, base] = [pull.at("head", "sha").text, pull.at("base", "ref").text];
+	return { ending: pull.at("merged").flag ? "merged" : closed, head, base };
 }
 
 /** How the newest pull request of a branch ended after `since`. Null: there is none that ended. */

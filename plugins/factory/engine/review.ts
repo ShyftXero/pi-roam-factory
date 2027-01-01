@@ -10,6 +10,7 @@ import {
 	findingMark,
 	isFinding,
 	type ReviewMark,
+	reviewIn,
 	reviewMark,
 	withoutMarks,
 } from "./marks.ts";
@@ -68,12 +69,7 @@ export function checkNameOf({ name }: Pick<Account, "name">): string {
  * What the reviewer's check says on a commit; `null`: nothing yet. Anybody who may write can set one of the same name, and a
  * repository can demand this very app's, so only its own counts.
  */
-export async function checkOn(
-	run: RunProgram,
-	repository: string,
-	reviewer: Account,
-	head: string,
-): Promise<string | null> {
+async function checkOn(run: RunProgram, repository: string, reviewer: Account, head: string): Promise<Check | null> {
 	// GitHub lists the newest first.
 	const all = await askRestPages(run, `repos/${repository}/commits/${head}/statuses?per_page=100`);
 	const own = all.find(
@@ -81,22 +77,51 @@ export async function checkOn(
 			each.at("context").text === checkNameOf(reviewer) &&
 			isOf(reviewer, each.at("creator").maybe?.at("login").text ?? ""),
 	);
-	return own?.at("state").text ?? null;
+	return own === undefined ? null : { state: own.at("state").text, at: Date.parse(own.at("created_at").text) };
 }
 
-/** Has the commit carry the reviewer's own check, where an app reviews. What a person did with it stands. */
+type Check = { readonly state: string; readonly at: number };
+
+/**
+ * Whether nothing the reviewer said since its review passed speaks against a green check. It may refuse a commit from
+ * outside the factory, by its check or by asking for changes: only a review that passed after that outweighs it.
+ */
+async function isItsNewestWordAPass(
+	run: RunProgram,
+	repository: string,
+	reviewer: Account,
+	{ number, head }: Pick<Pull, "number" | "head">,
+	check: Check | null,
+): Promise<boolean> {
+	const all = await askRestPages(run, `repos/${repository}/pulls/${number}/reviews?per_page=100`);
+	const own = all
+		.filter((each) => isOf(reviewer, each.at("user").maybe?.at("login").text ?? ""))
+		.map((each) => ({
+			mark: each.textIfThere("commit_id") === head ? reviewIn(each.at("body").text) : null,
+			isRefusal: each.textIfThere("state") === "CHANGES_REQUESTED",
+			at: Date.parse(each.textIfThere("submitted_at") ?? ""),
+		}));
+	const newest = own.findLast(({ mark }) => mark !== null);
+	if (newest?.mark?.verdict === "changes") return false;
+	const refusals = [...own.filter(({ isRefusal }) => isRefusal), ...(check === null ? [] : [check])];
+	return refusals.every(({ at }) => newest !== undefined && newest.at > at);
+}
+
+/** Has the commit carry the reviewer's own check, where an app reviews. What the app itself refused later stands. */
 export async function markCommit(
 	run: RunProgram,
 	{ name, accounts }: Repository,
-	head: string,
+	pull: Pick<Pull, "number" | "head">,
 	isPassed: boolean,
 ): Promise<void> {
 	const reviewer = reviewerIn(accounts);
 	if (reviewer === undefined) return;
 	const state = isPassed ? "success" : "failure";
 	// GitHub takes a thousand for a commit.
-	if ((await checkOn(run, name, reviewer, head)) === state) return;
-	await sendRest(run, "POST", `repos/${name}/statuses/${head}`, {
+	const check = await checkOn(run, name, reviewer, pull.head);
+	if (check?.state === state) return;
+	if (isPassed && !(await isItsNewestWordAPass(run, name, reviewer, pull, check))) return;
+	await sendRest(run, "POST", `repos/${name}/statuses/${pull.head}`, {
 		state,
 		context: checkNameOf(reviewer),
 		description: isPassed ? "The factory's review passed" : "The factory's review found something to change",

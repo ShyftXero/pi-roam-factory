@@ -29,9 +29,10 @@ export async function itsAccounts(
 	ctx: Ctx<PiRoamPrincipal>,
 ): Promise<Shown> {
 	const now = (await parts.tx((tx) => parts.rows.accountsOf(tx, line.factory), ctx))?.[role] ?? [];
+	const gone = now.map(loginOf).filter((name) => !accounts.some((each) => loginOf(each) === name));
 	if (now.map(lineOf).join("\n") === accounts.map(lineOf).join("\n")) throw notAsked("It does so already.");
 	const names = accounts.map(loginOf);
-	const { title, text } = role === "approve" ? asApprovers(where, names) : asWriters(where, role, names);
+	const { title, text } = role === "approve" ? asApprovers(where, names, gone) : asWriters(where, role, names);
 	const reviewer = role === "review" ? accounts.find(({ kind }) => kind === "app") : undefined;
 	const check = reviewer === undefined ? { text: "", news: "" } : itsCheck(reviewer, line, items);
 	return {
@@ -56,13 +57,18 @@ function asWriters(where: string, role: Exclude<Role, "approve">, names: readonl
 	return { title: `Work on GitHub as ${names[0] ?? "the machine's sign-in"}?`, text };
 }
 
-function asApprovers(where: string, names: readonly string[]): Words {
+function asApprovers(where: string, names: readonly string[], gone: readonly string[]): Words {
+	const left =
+		gone.length === 0
+			? ""
+			: `What ${gone.join(" and ")} approved stays, and the factory no longer takes it back. Dismiss it on GitHub where it isn't to count.`;
 	if (names.length === 0)
-		return { title: "Approve nothing?", text: [`Shall ${where} approve nothing any more?${STAYS}`] };
+		return { title: "Approve nothing?", text: [`Shall ${where} approve nothing any more?${STAYS}`, left] };
 	const text = [
 		`Shall ${where} approve what passed its review as ${names.join(", then ")} from now on?${STAYS}`,
 		`Nobody approves a pull request they opened: then the next one does.${names.length > 1 ? ` ${NEXT}` : ""}`,
 		"Where a repository waits for an approval alone, a passed review lets the change in.",
+		left,
 	];
 	return { title: `Approve as ${names[0]}?`, text };
 }

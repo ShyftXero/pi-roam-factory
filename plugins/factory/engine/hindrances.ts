@@ -48,10 +48,7 @@ export function whatHolds(pull: Pull, isHeldByMain: boolean): readonly Hindrance
 		person("somebody asked for changes", wasAskedToChange(pull)),
 		start(whatApprovalItNeeds(pull.approval?.standing), needsAPersonsApproval(pull)),
 		goesBy("the newest review of this commit isn't a pass of its reviewer's", pull.approval?.standing === "unread"),
-		goesBy(
-			"the branch it goes to changed after its review, so it is reviewed again",
-			pull.approval?.standing === "retargeted",
-		),
+		goesBy("the branch it goes to changed after its review, so it is reviewed again", pull.isTurned === true),
 		// GitHub says the same while a check that it demands runs, or hasn't begun yet.
 		{ ...person("a rule of the repository holds it back", isHeldByARule(pull)), isAPersons: pull.checks === "green" },
 	];

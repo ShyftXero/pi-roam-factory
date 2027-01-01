@@ -230,7 +230,7 @@ function pointsOf(args: readonly string[]): number {
 		const repositories = args.filter((arg) => /^n\d+=/.test(arg)).length;
 		return Math.max(1, Math.round((42 * repositories) / 100));
 	}
-	return question.includes("pullRequests(states: OPEN") ? 2 : 1;
+	return question.includes("pullRequests(states: OPEN") ? 3 : 1;
 }
 
 type Spent = { graphql: number; rest: number };

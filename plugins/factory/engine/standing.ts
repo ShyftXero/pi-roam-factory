@@ -6,7 +6,7 @@ import type { Answer } from "./answer.ts";
 import { loginIn } from "./login.ts";
 import { type ReviewMark, reviewIn } from "./marks.ts";
 import { approversOf, hasApprovers, isItsReviewers, isOf, isOurs } from "./own-logins.ts";
-import type { Approval, Given, Repository, Standing } from "./things.ts";
+import type { Approval, Given, Pull, Repository, Standing } from "./things.ts";
 
 const STAMP = /^VERDICT: ship @ ([0-9a-f]{40})\s*$/m;
 /** An approval that the factory dismissed itself says nothing of what a person wants. */
@@ -35,19 +35,40 @@ type Review = {
 };
 
 /** `node`: a pull request, asked about with what happened since its review. */
-export function approvalIn(node: Answer, repository: Repository, author: string): { readonly approval?: Approval } {
-	if (!hasApprovers(repository)) return {};
+export function sinceItsReview(
+	node: Answer,
+	repository: Repository,
+	author: string,
+): Pick<Pull, "approval" | "isTurned"> {
 	const head = node.at("headRefOid").text;
 	const reviews = node.at("reviews", "nodes").list.map((each) => reviewOf(each, head));
 	const newest = reviews.findLast(
 		({ by, isOfHead, mark }) => mark !== null && isOfHead && isItsReviewers(repository, by),
 	);
-	const isTurned = newest !== undefined && turnedAfter(node, newest);
+	// One by another sign-in of the factory's may be all there is, and holds as long as nobody gave it another branch.
+	const anyOfOurs = reviews.findLast(({ by, isOfHead, mark }) => mark !== null && isOfHead && isOurs(repository, by));
+	const isTurned = turnedAfter(node, newest ?? anyOfOurs);
+	const approval = approvalIn(node, { repository, author, reviews, newest, isTurned });
+	return { ...(isTurned && { isTurned }), ...(approval !== null && { approval }) };
+}
+
+type Known = {
+	readonly repository: Repository;
+	readonly author: string;
+	readonly reviews: readonly Review[];
+	/** Its reviewer's newest one of this commit. */
+	readonly newest: Review | undefined;
+	readonly isTurned: boolean;
+};
+
+/** `null`: none is demanded or stands, or nobody gives one. */
+function approvalIn(node: Answer, { repository, author, reviews, newest, isTurned }: Known): Approval | null {
+	if (!hasApprovers(repository)) return null;
 	const own = reviews.filter(({ by, isStamped }) => isStamped && isAnApprover(repository, by));
 	const given = own
 		.filter(({ state }) => state === "APPROVED")
 		.map(({ id, by, isOfHead }): Given => ({ id, by, wrong: whyWrong(isOfHead, newest, isTurned) }));
-	if (node.at("reviewDecision").maybe?.text !== "REVIEW_REQUIRED" && given.length === 0) return {};
+	if (node.at("reviewDecision").maybe?.text !== "REVIEW_REQUIRED" && given.length === 0) return null;
 
 	const isGiven = given.some(({ wrong }) => wrong === null);
 	const taken = takenBack(node);
@@ -62,7 +83,7 @@ export function approvalIn(node: Answer, repository: Repository, author: string)
 		["dismissed", isDismissed],
 	];
 	const standing = all.find(([, holds]) => holds)?.[0] ?? "may be given";
-	return { approval: { id: node.at("id").text, standing, given } };
+	return { id: node.at("id").text, standing, given };
 }
 
 function reviewOf(review: Answer, head: string): Review {
@@ -93,11 +114,12 @@ function whyWrong(isOfHead: boolean, newest: Review | undefined, isTurned: boole
 
 /**
  * Whether it was given another branch to go to after its reviewer began: a review compares with the one it knew then. What
- * was read before it came to GitHub was read before all that happened there.
+ * was read before it came to GitHub, or by nobody GitHub still shows, was read before all that happened there.
  */
-function turnedAfter(node: Answer, { mark, at }: Review): boolean {
-	const begun = Date.parse(mark?.begun ?? "");
-	const read = Number.isNaN(begun) ? Date.parse(node.at("createdAt").text) : Math.min(begun, Date.parse(at));
+function turnedAfter(node: Answer, review: Review | undefined): boolean {
+	const begun = Date.parse(review?.mark?.begun ?? "");
+	const isKnown = review !== undefined && !Number.isNaN(begun);
+	const read = isKnown ? Math.min(begun, Date.parse(review.at)) : Date.parse(node.at("createdAt").text);
 	return eventsOf(node).some(
 		(event) => event.at("__typename").text !== DISMISSED && Date.parse(event.at("createdAt").text) >= read,
 	);

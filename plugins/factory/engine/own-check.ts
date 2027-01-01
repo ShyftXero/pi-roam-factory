@@ -5,7 +5,7 @@ import { askRestPages } from "./gh.ts";
 import { keyOf } from "./identity.ts";
 import { isReview } from "./marks.ts";
 import { loginOf, reviewerIn } from "./own-logins.ts";
-import { checkOn, markCommit } from "./review.ts";
+import { markCommit } from "./review.ts";
 import type { RunProgram } from "./run.ts";
 import { type Item, isPass, type ReviewToPost, type Seen, type TickInput } from "./shapes.ts";
 import { as } from "./sign-in-as.ts";
@@ -15,13 +15,11 @@ import { Trouble } from "./trouble.ts";
 export type Marking = Pick<Seen, "repository" | "pulls"> & { readonly run: RunProgram; readonly decision: Decision };
 
 /** The review stands without its check, too: then GitHub holds the merge, and this says why. */
-export async function mark(
-	{ run, repository, decision }: Marking,
-	{ number, url, head }: Pull,
-	isPassed: boolean,
-): Promise<void> {
-	const trouble = await troubleOf(markCommit(as(run, repository, "review"), repository, head, isPassed));
-	if (trouble) decision.warnings.push({ text: `#${number}: the reviewer's check isn't set: ${trouble.message}`, url });
+export async function mark({ run, repository, decision }: Marking, pull: Pull, isPassed: boolean): Promise<void> {
+	const trouble = await troubleOf(markCommit(as(run, repository, "review"), repository, pull, isPassed));
+	if (trouble === null) return;
+	const text = `#${pull.number}: the reviewer's check isn't set: ${trouble.message}`;
+	decision.warnings.push({ text, url: pull.url });
 }
 
 /** One that a second agent or a person has to look at, too, hasn't passed yet. */
@@ -35,18 +33,15 @@ export async function markReview(marking: Marking, { item: { key }, pull, verdic
 export async function markWhatPassed(marking: Marking, { loop, loopIsOn }: TickInput): Promise<void> {
 	if (loop !== "ship" || !loopIsOn) return;
 	const { run, repository, pulls, decision } = marking;
-	const reviewer = reviewerIn(repository.accounts);
-	if (reviewer === undefined) return;
 	for (const pull of pulls) {
 		if (!isHeld(pull, decision.items.get(keyOf(pull, repository.name)))) continue;
-		if (!(await readByItsReviewer(run, repository, pull))) continue;
-		if ((await checkOn(run, repository.name, reviewer, pull.head)) !== "success") await mark(marking, pull, true);
+		if (await readByItsReviewer(run, repository, pull)) await mark(marking, pull, true);
 	}
 }
 
 /**
  * What passed before an app reviewed here, and is held back by a rule: no review of that app stands on its commit, so it
- * is reviewed once more, by it. Its check is given for its own word alone. So is what waits for the factory's approval and
+ * is reviewed once more, by it. Its check is given for its own word alone. So is what
  * goes to another branch now.
  */
 export async function backToItsReviewer(run: RunProgram, given: TickInput, seen: Seen): Promise<TickInput> {
@@ -54,24 +49,23 @@ export async function backToItsReviewer(run: RunProgram, given: TickInput, seen:
 	if (given.loop !== "review" || !given.loopIsOn) return given;
 	const again = new Set<string>();
 	// What was read here was read for the branch it went to then.
-	const unread = new Set<string>();
+	const unread = new Set(pulls.filter(({ isTurned }) => isTurned).map(({ head }) => head));
 	for (const pull of pulls) {
 		const key = keyOf(pull, repository.name);
 		const item = given.items.find((each) => each.key === key);
-		if (isTurned(pull, item)) unread.add(pull.head);
-		if (isTurned(pull, item) || (await lacksItsReviewer(run, repository, pull, item))) again.add(key);
+		if (passedForAnother(pull, item) || (await lacksItsReviewer(run, repository, pull, item))) again.add(key);
 	}
 	const asNew = (item: Item): Item => {
 		const its = item.sent !== null && unread.has(item.sent) ? { ...item, sent: null } : item;
-		return again.has(item.key) ? { ...its, state: "found", passedHead: null } : its;
+		if (again.has(item.key)) return { ...its, state: "found", passedHead: null };
+		// Whatever it is at: a first look at it for the other branch leaves nothing for a second one to add to.
+		return its.passedHead !== null && unread.has(its.passedHead) ? { ...its, passedHead: null } : its;
 	};
 	return { ...given, items: given.items.map(asNew) };
 }
 
-/** Also one that waits for its second look: the first was for the other branch, too. */
-function isTurned({ ours, head, approval }: Pull, item: Item | undefined): boolean {
-	const hasPassed = item?.state === "ready" || (item?.state === "found" && item.passedHead === head);
-	return ours && approval?.standing === "retargeted" && hasPassed && item.head === head;
+function passedForAnother({ ours, head, isTurned }: Pull, item: Item | undefined): boolean {
+	return ours && isTurned === true && item?.state === "ready" && item.head === head;
 }
 
 async function lacksItsReviewer(run: RunProgram, repository: Repository, pull: Pull, item: Item | undefined) {

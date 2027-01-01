@@ -114,9 +114,10 @@ function whatHoldsBackAMerge(about: Case): string {
 	const isLetIn = about.item.since !== about.now;
 	if (isLetIn && about.isOnHold) return ON_HOLD;
 	const hindrances = isLetIn ? hindrancesOf(about) : [];
-	return hindrances.length === 0
-		? "It is being merged."
-		: `It may be merged. Not merged yet: ${hindrances.join(", ")}.`;
+	if (hindrances.length > 0) return `It may be merged. Not merged yet: ${hindrances.join(", ")}.`;
+	return isLetIn && !about.loopsOn.includes("ship")
+		? `It may be merged. ${waitsFor("ship", about)}`
+		: "It is being merged.";
 }
 
 const MOST_NAMES = 3;

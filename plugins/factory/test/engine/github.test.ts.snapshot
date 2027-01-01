@@ -179,6 +179,17 @@ query($owner: String!, $name: String!, $after: String) {
         latestOpinionatedReviews(writersOnly: true, first: 100) { pageInfo { hasNextPage } nodes { ...review } }
         comments(last: 100) { nodes { createdAt body authorAssociation author { __typename login } } }
         reviewThreads(first: 100) { pageInfo { hasNextPage } nodes { isResolved } }
+        timelineItems(
+          last: 100
+          itemTypes: [BASE_REF_CHANGED_EVENT, AUTOMATIC_BASE_CHANGE_SUCCEEDED_EVENT, REVIEW_DISMISSED_EVENT]
+        ) {
+          nodes {
+            __typename
+            ... on BaseRefChangedEvent { createdAt }
+            ... on AutomaticBaseChangeSucceededEvent { createdAt }
+            ... on ReviewDismissedEvent { dismissalMessage review { id } }
+          }
+        }
       }
     }
   }

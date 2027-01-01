@@ -7,6 +7,7 @@ export type RestReview = {
 	readonly commit_id?: string;
 	readonly body: string;
 	state?: string;
+	readonly submitted_at?: string;
 };
 
 /** What the review is then. */
@@ -29,6 +30,7 @@ export type PlayedStatus = {
 	readonly head: string;
 	readonly context: string;
 	readonly state: string;
+	readonly created_at: string;
 	readonly creator: { readonly login: string } | null;
 };
 
@@ -88,4 +90,14 @@ export function refused(words: string): Error {
 	const error = new Error(words);
 	error.name = REFUSED;
 	return error;
+}
+
+/** When something is written: each a second later than the last, and never before GitHub's clock. */
+export class Moments {
+	#last = 0;
+
+	after(clockSays: string): string {
+		this.#last = Math.max(Date.parse(clockSays), this.#last) + 1000;
+		return new Date(this.#last).toISOString();
+	}
 }

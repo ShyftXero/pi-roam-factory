@@ -157,6 +157,17 @@ describe("a person who is asked before the merge", () => {
 		assert.equal(pull.ended, "merged");
 	});
 
+	it("reads that it waits for Shipping while that is switched off", async (t) => {
+		const { shop, pull } = await asked(t);
+		pull.onceApproved = "BLOCKED";
+		await shop.answer("ship", 12, "merge", "Merge");
+		pull.mergeStateStatus = "CLEAN";
+		Object.assign(shop, { loopIsOn: false, loopsOn: ["code", "review"] });
+		await shop.tick("ship");
+		assert.equal(shop.item(12).note, "It may be merged. Waits, since Shipping is switched off.");
+		assert.deepEqual([shop.item(12).state, pull.ended], ["merging", null]);
+	});
+
 	it("is asked again once something else speaks against it", async (t) => {
 		const { shop, pull } = await asked(t);
 		pull.onceApproved = "BLOCKED";
@@ -213,6 +224,21 @@ describe("who approves", () => {
 			calls.refused.clear();
 			await shop.tick("ship");
 			assert.deepEqual([approvalsOf(shop), pull.ended], [[["shop-spare", HEAD_1, "APPROVED"]], "merged"]);
+		}
+	});
+
+	it("is the next one where GitHub makes no token for good, and says which account that is where no other is left", async (t) => {
+		const gone = app("shop-gone", "77");
+		const stderr = "returned error: 403: This installation has been suspended\nit isn't installed on acme/shop";
+		for (const others of [[PERSON], []]) {
+			const { shop, pull } = shopOf(t, [gone, ...others]);
+			await passes(shop);
+			meanwhile(shop, "shop-gone.pem", () => ({ code: 1, stdout: "", stderr }));
+			await shop.tick("ship");
+			assert.equal(pull.ended, others.length === 0 ? null : "merged");
+			if (others.length > 0) continue;
+			assert.equal(shop.item(12).state, "aside");
+			assert.match(shop.item(12).note, /no sign-in as shop-gone: .*has been suspended/);
 		}
 	});
 
