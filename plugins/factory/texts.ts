@@ -263,7 +263,7 @@ export const pageTexts = {
 	accountsReviewLine: "Reviews. An app also sets the check review/<its name>, which a repository can demand.",
 	accountsApprove: "Approving",
 	accountsApproveLine:
-		"Approves what passed its review, for a repository that demands it. The first account that didn't open the pull request does it; with none, nobody.",
+		"Approves what passed its review right before its merge, for a repository that demands it. The first account that didn't open the pull request does it; with none, nobody. If you dismiss an approval, that holds for its commit only.",
 	accountsGeneral: "Everything else",
 	accountsGeneralLine: "Merges, labels and tidying up.",
 	accountsField: "One account on each line",

@@ -28,9 +28,26 @@ export function approversOf({ accounts }: Pick<Repository, "accounts">, author: 
 	return (accounts?.approve ?? []).filter((account) => !isOf(account, author));
 }
 
-/** Then `approval.ts` says of each why it isn't approved. */
 export function hasApprovers({ accounts }: Pick<Repository, "accounts">): boolean {
 	return (accounts?.approve ?? []).length > 0;
+}
+
+export function hasAccounts(accounts: Accounts | undefined): accounts is Accounts {
+	return accounts !== undefined && Object.values(accounts).some((some) => some.length > 0);
+}
+
+/** The app that reviews: it has a check of its own. */
+export function reviewerIn(accounts: Repository["accounts"]): Account | undefined {
+	return accounts?.review.find(({ kind }) => kind === "app");
+}
+
+/** Where an app reviews, only its own word is its review: one by the machine's sign-in came before it. */
+export function isItsReviewers(
+	{ viewer, accounts }: Pick<Repository, "viewer" | "accounts">,
+	login: string | null,
+): boolean {
+	if (reviewerIn(accounts) === undefined) return isOurs({ viewer, accounts }, login);
+	return login !== null && (accounts?.review ?? []).some((account) => isOf(account, login));
 }
 
 /** In whose name commits are made: the first account that builds, else whoever is signed in. */

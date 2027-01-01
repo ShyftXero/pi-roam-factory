@@ -1,7 +1,9 @@
 // Why a pull request can't be merged now, and who can settle that. The merge goes by it, and so does the line of finished work:
 // what only a person can settle holds up nobody else.
 
-import { needsWork, openThreads, type Pull, strangersThreads } from "./things.ts";
+import { hasApprovers } from "./own-logins.ts";
+import type { Warn } from "./shapes.ts";
+import { needsWork, openThreads, type Pull, type Repository, type Standing, strangersThreads } from "./things.ts";
 
 /**
  * `isAPersons`: nothing the factory or GitHub does settles it. `fromTheStart`: no agent works on it before that either;
@@ -18,8 +20,8 @@ function hasOpenComments(pull: Pull): boolean {
 	return openThreads(pull).length > strangersThreads(pull).length;
 }
 
-function wasAskedToChange({ changesRequested, remarks }: Pull): boolean {
-	return changesRequested || remarks.length > 0;
+function wasAskedToChange({ changesRequested, remarks, approval }: Pull): boolean {
+	return changesRequested || remarks.length > 0 || approval?.standing === "refused";
 }
 
 /** What its checks keep a merge waiting for; `null`: nothing. */
@@ -44,16 +46,62 @@ export function whatHolds(pull: Pull, isHeldByMain: boolean): readonly Hindrance
 		goesBy(`it is behind ${pull.base}`, pull.mergeState === "behind"),
 		person("comments on it are still open", hasOpenComments(pull)),
 		person("somebody asked for changes", wasAskedToChange(pull)),
-		start("the repository demands an approval by somebody else", needsAPersonsApproval(pull)),
-		goesBy("it waits for its approval", pull.needsApproval && !needsAPersonsApproval(pull)),
+		start(whatApprovalItNeeds(pull.approval?.standing), needsAPersonsApproval(pull)),
+		goesBy("the newest review of this commit isn't a pass of its reviewer's", pull.approval?.standing === "unread"),
+		goesBy(
+			"the branch it goes to changed after its review, so it is reviewed again",
+			pull.approval?.standing === "retargeted",
+		),
 		// GitHub says the same while a check that it demands runs, or hasn't begun yet.
 		{ ...person("a rule of the repository holds it back", isHeldByARule(pull)), isAPersons: pull.checks === "green" },
 	];
 	return all.filter(({ holds }) => holds).map(({ holds: _, ...each }) => each);
 }
 
-function needsAPersonsApproval({ needsApproval, factoryApproves }: Pull): boolean {
-	return needsApproval && factoryApproves !== true;
+/** The factory gives none, or its own isn't enough. */
+const A_PERSONS: readonly (Standing | undefined)[] = [undefined, "nobody may", "given", "dismissed"];
+
+function needsAPersonsApproval({ needsApproval, approval }: Pull): boolean {
+	return needsApproval && A_PERSONS.includes(approval?.standing);
+}
+
+function whatApprovalItNeeds(standing: Standing | undefined): string {
+	if (standing === "given") return "it is approved, but the repository demands one more approval by somebody else";
+	if (standing === "dismissed") return "its approval was dismissed, and the factory gives this commit no other one";
+	return "the repository demands an approval by somebody else";
+}
+
+/** Of finished work, the approvals that neither the factory nor time brings. */
+export function whoHasToApprove(ready: readonly Pull[], repository: Repository): readonly Warn[] {
+	const isHeld = ({ ours, needsApproval, approval }: Pull) =>
+		ours && needsApproval && (approval === undefined || approval.standing === "nobody may");
+	const held = ready.filter(isHeld);
+	if (held[0] === undefined) return [];
+	const numbers = held.map(({ number }) => `#${number}`).join(", ");
+	const text = hasApprovers(repository)
+		? `${repository.name} demands an approval, and nobody under Approving may approve ${numbers}: they opened it. Add another account there.`
+		: `${repository.name} demands an approval by somebody else, so the factory doesn't merge ${numbers}.`;
+	return [{ text, url: held[0].url }];
+}
+
+/** As far as GitHub lets it in, or would with the approval that the factory gives right before the merge. */
+export function fitsIn({ mergeState, needsApproval, approval }: Pull): boolean {
+	return (
+		mergeState === "clean" || (mergeState === "blocked" && needsApproval && approval?.standing === "may be given")
+	);
+}
+
+/** Whether a person's yes to its merge still holds: all it waits for is GitHub, or an approval by somebody else. */
+export function staysLetIn(pull: Pull, isHeldByMain: boolean): boolean {
+	const { checks, mergeState, approval } = pull;
+	const isOnlyMissing = [undefined, "given", "may be given"].includes(approval?.standing);
+	const besides: Pull = {
+		...pull,
+		checks: checks === "running" ? "none" : checks,
+		mergeState: mergeState === "blocked" ? "clean" : mergeState,
+		needsApproval: pull.needsApproval && !isOnlyMissing,
+	};
+	return whatHolds(besides, isHeldByMain).length === 0;
 }
 
 function isHeldByARule({ mergeState, needsApproval }: Pull): boolean {

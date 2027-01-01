@@ -4,10 +4,10 @@ import type { Accounts } from "../accounts.ts";
 import type { Answer } from "./answer.ts";
 import { askGraphql, askGraphqlParts, askIfThere, askRest, askRestPages, sendRest } from "./gh.ts";
 import { loginIn } from "./login.ts";
-import { ownLogins } from "./own-logins.ts";
+import { hasAccounts, hasApprovers } from "./own-logins.ts";
 import type { People } from "./people.ts";
 import { checksOf, hasLabel, pullIn } from "./pull.ts";
-import { ISSUES, PULLS, REPOSITORY, THREADS } from "./questions.ts";
+import { ISSUES, PULLS, PULLS_TO_APPROVE, REPOSITORY, THREADS } from "./questions.ts";
 import type { RunProgram } from "./run.ts";
 import type { Item, PullToOpen, RepositoryEntry } from "./shapes.ts";
 import type { Ending, Issue, Pull, PullBehind, PullNow, Repository } from "./things.ts";
@@ -35,7 +35,7 @@ export async function readRepository(run: RunProgram, name: string, accounts?: A
 		url: repository.at("url").text,
 		defaultBranch: branch.at("name").text,
 		viewer: login,
-		...(accounts === undefined || ownLogins(accounts).size === 0 ? {} : { accounts }),
+		...(hasAccounts(accounts) ? { accounts } : {}),
 		viewerName: viewer.at("name").maybe?.text || login,
 		viewerEmail: `${viewer.at("databaseId").number}+${login}@users.noreply.github.com`,
 		mayWrite: ["ADMIN", "MAINTAIN", "WRITE"].includes(permission),
@@ -144,7 +144,8 @@ export async function readOpenPulls(
 	people: People,
 ): Promise<readonly Pull[]> {
 	const pulls: Pull[] = [];
-	for (const node of await everyPage(run, PULLS, "pullRequests", repository.name, {}))
+	const question = hasApprovers(repository) ? PULLS_TO_APPROVE : PULLS;
+	for (const node of await everyPage(run, question, "pullRequests", repository.name, {}))
 		pulls.push(await pullIn(node, await readThreads(run, node), repository, label, people));
 	return pulls;
 }

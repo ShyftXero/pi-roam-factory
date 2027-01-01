@@ -153,7 +153,8 @@ stateDiagram-v2
   asked_to_merge --> merging: a person says yes / it may be merged without asking
   asked_to_merge --> declined: a person says no
   asked_to_merge --> findings: it is ours to change
-  merging --> ready: seen open / tries are left
+  merging --> ready: it is no longer let in / it may be merged without asking / tries are left
+  merging --> merging: it was let in before and may be merged
   merging --> aside: GitHub isn't ready for it yet / GitHub or git refused
   aside --> findings: it is ours and a person wrote on it / it is time to try again and it needs work / it is ours and needs work / a weakness is known
   stuck --> findings: it is ours and a person wrote on it / it is wanted all the same / it is ours and needs work / a weakness is known
@@ -225,7 +226,9 @@ stateDiagram-v2
 | asked-to-merge | a person says no |  | declined |  |
 | asked-to-merge | Shipping is due | it may be merged without asking | merging | merge exactly this commit |
 | asked-to-merge, found, ready | sent back with a wish | it is ours to change | findings | count from zero |
-| merging | seen open |  | ready |  |
+| merging | seen open | it is no longer let in | ready |  |
+| merging | Shipping is due | it was let in before and may be merged | merging | merge exactly this commit |
+| merging | GitHub still holds it back | it may be merged without asking | ready |  |
 | merging | GitHub isn't ready for it yet | tries are left | ready | count a try |
 | merging | GitHub isn't ready for it yet |  | aside | count a try |
 | aside, stuck | seen open | it is ours and a person wrote on it | findings | take up a new word |

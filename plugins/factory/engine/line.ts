@@ -47,7 +47,7 @@ export function onTheirWay({ given, seen: { pulls, repository }, items }: Known)
 	const isMoving = (pull: Pull, item: Item) =>
 		MOVES.includes(item.state) &&
 		isYoung(item, STANDS_AFTER) &&
-		!onlyAPersonHelpsIt(pull, item.state === "ready") &&
+		!onlyAPersonHelpsIt(pull, item.state === "ready" || item.state === "merging") &&
 		// Switched off, nobody reviews it.
 		(item.state !== "found" || given.loopsOn.includes("review"));
 	const own = pulls.filter((pull) => isInLine(pull, repository));

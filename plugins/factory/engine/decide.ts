@@ -24,11 +24,12 @@ import { factsFor } from "./facts.ts";
 import { CARDS, type Deed, type Event, isARefusal, nextRow, type Row, refusalOf, stepOf, TASKS } from "./flow.ts";
 import { heardStep, readingOf, sentBackAfter, wished } from "./heard.ts";
 import { asItWouldBe } from "./here.ts";
+import { whoHasToApprove } from "./hindrances.ts";
 import { keyOf } from "./identity.ts";
 import { asSeen, hasItsAuthorLeft, newItem } from "./item.ts";
 import { learntAfter } from "./lessons.ts";
 import { finishedIn, isAMergeOfOurs, onTheirWay, whyNotBegun } from "./line.ts";
-import { hasApprovers, isOurs } from "./own-logins.ts";
+import { isOurs } from "./own-logins.ts";
 import { whatIsPrivateIn } from "./privacy.ts";
 import { isHeldByMain, isTheRepairOfMain, newestFor, repairsMain } from "./red-main.ts";
 import { isAnAnswer, isShownByGitHub } from "./row.ts";
@@ -268,7 +269,7 @@ export class Decision {
 		if (item.state === "ready" && item.unsent !== null) return false;
 		if (thing !== null && isPull(thing) && (thing.draft || thing.leftAlone !== null)) return false;
 		const isMerging = this.merges.length > 0 || this.bringUps.some(({ state }) => state === "ready");
-		const isLater = isMerging && ["ready", "asked-to-merge"].includes(item.state);
+		const isLater = isMerging && ["ready", "asked-to-merge", "merging"].includes(item.state);
 		return !(isLater || this.reviews.some((review) => review.item.key === item.key));
 	}
 
@@ -481,13 +482,7 @@ export class Decision {
 	#warnAboutApprovals(): void {
 		const { pulls, repository } = this.#seen;
 		const isReady = (pull: Pull) => this.items.get(keyOf(pull, repository.name))?.state === "ready";
-		const held = pulls.filter((pull) => pull.ours && pull.needsApproval && isReady(pull));
-		if (this.#given.loop !== "ship" || hasApprovers(repository) || held[0] === undefined) return;
-		const numbers = held.map(({ number }) => `#${number}`).join(", ");
-		this.warnings.push({
-			text: `${repository.name} demands an approval by somebody else, so the factory doesn't merge ${numbers}.`,
-			url: held[0].url,
-		});
+		if (this.#given.loop === "ship") this.warnings.push(...whoHasToApprove(pulls.filter(isReady), repository));
 	}
 
 	#forgetWhatIsLongDone(): void {

@@ -1,7 +1,7 @@
 // One piece of work with everything a decision about it may look at, and the questions the table in flow.ts asks.
 // The name of a question is its text in the table.
 
-import { whatHolds } from "./hindrances.ts";
+import { fitsIn, staysLetIn, whatHolds } from "./hindrances.ts";
 import { builtIn, type PullWords, repliesIn, verdictIn } from "./reports.ts";
 import {
 	type Finding,
@@ -470,7 +470,7 @@ export function itIsOursAndAnAgentMayStart(about: Case): boolean {
 export function itMayBeMerged(about: Case): boolean {
 	const pull = pullOf(about);
 	const isAsReviewed = about.item.head === pull.head && !isBeingBroughtUp(about);
-	return pull.ours && isAsReviewed && pull.mergeState === "clean" && hindrancesOf(about).length === 0;
+	return pull.ours && isAsReviewed && fitsIn(pull) && hindrancesOf(about).length === 0;
 }
 
 /** Its checks may have run without a merge. Not while GitHub is at it, and asked again only while its head stands. */
@@ -487,6 +487,16 @@ export function itMayBeMergedWithoutAsking(about: Case): boolean {
 		pull.checks === "green" && item.weakened.length === 0 && item.told === null && item.sentBack === null;
 	const nobodyObjects = strangersThreads(pull).length === 0;
 	return itMayBeMerged(about) && settings.merge === "by-itself" && item.asks.length === 0 && isPlain && nobodyObjects;
+}
+
+/** A person let it in at an earlier look, and GitHub held it back then. */
+export function itWasLetInBeforeAndMayBeMerged(about: Case): boolean {
+	return about.item.since !== about.now && itMayBeMerged(about);
+}
+
+export function itIsNoLongerLetIn(about: Case): boolean {
+	const pull = pullOf(about);
+	return !(pull.ours && staysLetIn(pull, about.isHeldByMain));
 }
 
 export function itMayNotBeMerged(about: Case): boolean {

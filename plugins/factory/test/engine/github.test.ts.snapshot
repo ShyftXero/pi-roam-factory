@@ -184,7 +184,7 @@ query($owner: String!, $name: String!, $after: String) {
   }
 }
 fragment review on PullRequestReview {
-  state body submittedAt authorAssociation author { __typename login } commit { oid }
+  id state body submittedAt authorAssociation author { __typename login } commit { oid }
 }
 fragment checks on Commit {
   statusCheckRollup {
