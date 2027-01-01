@@ -157,13 +157,16 @@ async function makeWay(parts: Parts, tx: Tx, { factory, person, wanted }: Asking
 	for (const row of shown.filter((each) => (askerOf(each) ?? person) === person)) {
 		const until = shownFrom(row) + DAY;
 		if (row.key === MORE_TOLD || until < epochNow() || askerOf(row) === undefined) await takeBack(parts, tx, row);
-		else if (!isAnswered(row)) {
-			// Who the factory is for each role, and whom it believes, are questions of their own: they stand side by side.
-			if (row.title === title || !(isOfTrust(wanted) && isOfTrust(JSON.parse(row.loop))))
-				throw notAsked("A card like this is open already. Ask again once it is answered.");
-		} else if (row.title === title)
+		else if (!isAnswered(row)) mustStandBeside(row, wanted, title);
+		else if (row.title === title)
 			throw notAsked(`They said no. Not to be asked again before ${new Date(until).toISOString()}.`);
 	}
+}
+
+/** Who the factory is for each role, and whom it believes, are questions of their own: their cards stand side by side. */
+function mustStandBeside({ title, loop }: QuestionLine, wanted: Wanted, asked: string): void {
+	if (title !== asked && isOfTrust(wanted) && isOfTrust(JSON.parse(loop))) return;
+	throw notAsked("A card like this is open already. Ask again once it is answered.");
 }
 
 function isOfTrust(asked: Pick<Wanted, "accounts" | "issue_apps"> & Pick<Want, "issueApps">): boolean {
