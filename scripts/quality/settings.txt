@@ -6,6 +6,7 @@ factory: factory.json | settings.model.thinking
 factory: factory.json | settings.tries
 factory: factory.json | settings.merge
 factory: factory.json | settings.label
+factory: factory.json | settings.heldLabels[]
 factory: factory.json | settings.keepDays
 factory: factory.json | settings.chatsHandOver
 factory: factory.json | steps.default.minutes

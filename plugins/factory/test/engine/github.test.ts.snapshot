@@ -137,6 +137,8 @@ query($owner: String!, $name: String!, $label: String!, $after: String) {
         editor { __typename login }
         timelineItems(itemTypes: REOPENED_EVENT, last: 1) { nodes { ... on ReopenedEvent { createdAt } } }
         blockedBy(first: 50) { nodes { number state repository { nameWithOwner } } }
+        labels(first: 50) { nodes { name } }
+        subIssues(first: 50) { nodes { number state repository { nameWithOwner } } }
       }
     }
   }

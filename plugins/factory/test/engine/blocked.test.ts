@@ -99,6 +99,43 @@ describe("an issue that is blocked on GitHub", () => {
 	});
 });
 
+describe("an issue with a held label", () => {
+	it("isn't begun while it carries one, says so, and begins once it is gone", async (t) => {
+		const shop = new Shop(t);
+		shop.settings = { ...shop.settings, heldLabels: ["status:blocked"] };
+		const issue = shop.addIssue({ labels: ["factory", "status:blocked"] });
+		assert.deepEqual(
+			[kinds(await shop.tick("code")), shop.item(7).state, shop.item(7).note],
+			[[], "found", "Waits for status:blocked."],
+		);
+
+		issue.labels = ["factory"];
+		assert.deepEqual(kinds(await shop.tick("code")), ["start"]);
+	});
+
+	it("holds only for the labels a person named, not any other", async (t) => {
+		const shop = new Shop(t);
+		shop.settings = { ...shop.settings, heldLabels: ["status:blocked"] };
+		shop.addIssue({ labels: ["factory", "needs-triage"] });
+		assert.deepEqual(kinds(await shop.tick("code")), ["start"]);
+	});
+});
+
+describe("an epic with open sub-issues", () => {
+	it("isn't begun while a child is open, says which, and begins once they all close", async (t) => {
+		const shop = new Shop(t);
+		const child = blocker(8);
+		shop.addIssue({ subIssues: { nodes: [child] } });
+		assert.deepEqual(
+			[kinds(await shop.tick("code")), shop.item(7).state, shop.item(7).note],
+			[[], "found", "Waits for #8."],
+		);
+
+		child.state = "CLOSED";
+		assert.deepEqual(kinds(await shop.tick("code")), ["start"]);
+	});
+});
+
 describe("a repair that only another piece can get green", () => {
 	it("lets that one go out at once, steps aside without a question, and is taken up again after its merge", async (t) => {
 		const shop = new OurShop(t);
