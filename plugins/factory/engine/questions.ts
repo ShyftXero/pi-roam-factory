@@ -74,10 +74,11 @@ fragment review on PullRequestReview {
   id state body submittedAt authorAssociation author { __typename login } commit { oid }
 }`;
 
+/** Ten lists for each pull request: for 25 at once GitHub counts a point more. */
 export const PULLS = `
 query($owner: String!, $name: String!, $after: String) {
   repository(owner: $owner, name: $name) {
-    pullRequests(states: OPEN, first: 25, after: $after, orderBy: {field: CREATED_AT, direction: ASC}) {
+    pullRequests(states: OPEN, first: 24, after: $after, orderBy: {field: CREATED_AT, direction: ASC}) {
       pageInfo { hasNextPage endCursor }
       nodes {
         id number title url body createdAt lastEditedAt isDraft isCrossRepository authorAssociation

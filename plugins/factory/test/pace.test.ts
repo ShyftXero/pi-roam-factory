@@ -230,7 +230,11 @@ function pointsOf(args: readonly string[]): number {
 		const repositories = args.filter((arg) => /^n\d+=/.test(arg)).length;
 		return Math.max(1, Math.round((42 * repositories) / 100));
 	}
-	return question.includes("pullRequests(states: OPEN") ? 3 : 1;
+	const [, pulls] = /pullRequests\(states: OPEN, first: (\d+)/.exec(question) ?? [];
+	if (pulls === undefined) return 1;
+	// Each list within a pull request is asked for once for each of them.
+	const lists = [...question.matchAll(/\b(?:first|last): \d+/g)].length - 1;
+	return Math.round((1 + Number(pulls) * lists) / 100);
 }
 
 type Spent = { graphql: number; rest: number };
