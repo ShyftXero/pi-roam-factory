@@ -1,6 +1,7 @@
 // What is read from GitHub, and the plain questions about it. Times are ISO texts, as GitHub sends them.
 
 import { createHash } from "node:crypto";
+import type { Accounts } from "../accounts.ts";
 import { isAnswer, isReview } from "./marks.ts";
 
 export const BRANCH_PREFIX = "factory/";
@@ -19,6 +20,8 @@ export type Repository = {
 	readonly defaultBranch: string;
 	/** The person signed in to gh. */
 	readonly viewer: string;
+	/** In whose names the factory writes there, by role (`sign-in-as.ts`); left out: as the viewer. */
+	readonly accounts?: Accounts;
 	readonly viewerName: string;
 	readonly viewerEmail: string;
 	readonly mayWrite: boolean;

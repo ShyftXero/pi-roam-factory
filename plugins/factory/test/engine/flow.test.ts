@@ -146,6 +146,8 @@ it("engine/README.md, docs/blueprint.md and the data for the page show the table
 
 /** What the engine reads a `name` of: data. A function's or a class's own name is another one in a build. */
 const NAMED = [
+	"account",
+	"asked",
 	"author",
 	"github",
 	"#desk.seen.repository",

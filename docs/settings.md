@@ -17,6 +17,7 @@ The factory's model, your repositories, the folder, sets of skills, private word
 | Fallback models | none | which models the agents go on with, in this order, when theirs is not offered or gives no answer; as many as you like |
 | How much Factory does by itself | Ask me | "Ask me": a card before each merge. "By itself": it merges when checks are green and the review passed, also what asked "Merge?" already and has nothing left to ask |
 | Steps | as below | which model works on each step, how long, and what it is told |
+| Accounts on GitHub | the machine's sign-in | in whose name the factory builds, reviews, and does all else there, one or more for each, in order: an app by its name, number and key file, or a user signed in to gh. A reviewing app also sets the check `review/<its name>` |
 | Label | `factory` | which issues are built, and which pull requests of yours are repaired and merged |
 | Apps whose issues count | none | GitHub Apps, such as a bot of your own, whose issues are built without a card first, as if you had written them; their comments and pull requests stay a stranger's |
 | Pictures on GitHub | on | whether what a review saw stands on the pull request, for each private repository; in a public one it never does |

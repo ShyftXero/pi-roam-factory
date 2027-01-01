@@ -25,10 +25,12 @@ import { onOneLine } from "./engine/marks.ts";
 import { loopOf } from "./engine/shapes.ts";
 import { askEngine, wordsOf } from "./engine-call.ts";
 import type { Asking, At, Shown, Want } from "./more.ts";
+import { provenAccounts } from "./proven-accounts.ts";
+import { STAYS } from "./question-keys.ts";
 import { namesOf } from "./question-run.ts";
 import { notAsked } from "./refused.ts";
 import { halt, tellSoon } from "./store-acts.ts";
-import { changed } from "./store-changes.ts";
+import { changed, inOrder } from "./store-changes.ts";
 import type { Parts } from "./store-parts.ts";
 import { stored } from "./stored-values.ts";
 import type { FactoryLine, RepositoryLine } from "./tables.ts";
@@ -37,25 +39,31 @@ type Own = Ctx<PiRoamPrincipal>;
 
 export const CHANGED = "What the card showed has changed since.";
 export const THERE_ALREADY = "It works there already.";
-/** Behind the question of each card of a chat's request. What is compared leaves it out: a card from before counts. */
-export const STAYS = " If you do nothing, everything stays as it is.";
 /** How long a move waits for the looks under way, and between two times. */
 const LOOKS_MS = 120_000;
 const AGAIN_MS = 250;
 
 /** `wanted` as one thing, its machine and its folder as Pi knows them; throws where it is none, or several. */
 export async function wantOf(parts: Parts, { factory, wanted, person }: Asking, ctx: Own): Promise<Want> {
-	const { merge, repository, loop, on, machine, folder } = wanted;
-	const asked = [merge, repository, loop, machine].filter((each) => each !== undefined);
+	const { merge, repository, loop, on, machine, folder, accounts, issue_apps: apps } = wanted;
+	const plain = Object.fromEntries(
+		Object.entries({ merge, repository, loop, on }).filter(([, value]) => value !== undefined),
+	);
+	const asked = [merge, repository, loop, machine, accounts, apps].filter((each) => each !== undefined);
 	if (
 		asked.length !== 1 ||
 		(loop === undefined) !== (on === undefined) ||
 		(machine === undefined) !== (folder === undefined)
 	)
-		throw notAsked("One thing at a time: `merge`; `repository`; `loop` with `on`; or `machine` with `folder`.");
-	if (machine === undefined || folder === undefined) return { ...wanted, person };
+		throw notAsked(
+			"One thing at a time: `merge`; `repository`; `loop` with `on`; `machine` with `folder`; `accounts`; or `issue_apps`.",
+		);
+	if (apps !== undefined) return { issueApps: inOrder(apps), person };
 	const line = await parts.tx((tx) => tx.get(parts.rows.factories, { factory }), ctx);
 	if (line === undefined) throw notAsked("This factory is gone.");
+	if (accounts !== undefined)
+		return { accounts: { role: accounts.role, accounts: await provenAccounts(parts, line, accounts, ctx) }, person };
+	if (machine === undefined || folder === undefined) return { ...plain, person };
 	return { location: await foundPlace(await lookingFrom(line, ctx), { machine, folder, person }, ctx), person };
 }
 

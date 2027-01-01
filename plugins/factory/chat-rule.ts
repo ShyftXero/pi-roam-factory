@@ -14,7 +14,10 @@ import {
 	str,
 	TypedPath,
 } from "@earendil-works/pi-roam/v1";
+import { AccountsAsked } from "./accounts.ts";
+import { ChangedByChat } from "./chat-changes.ts";
 import { FactoryId, LoopId, MergeRule } from "./contract.ts";
+import { IssueApps } from "./issue-apps.ts";
 import { factoryPlugin } from "./plugin.ts";
 import { RepositoryName } from "./repository-name.ts";
 
@@ -33,6 +36,10 @@ export const WANTED = {
 	/** By the name Pi shows. */
 	machine: opt(str({ min: 1, max: 200 })),
 	folder: opt(TypedPath),
+	/** In whose names it writes on GitHub, for one role. */
+	accounts: opt(AccountsAsked),
+	/** The apps whose issues count, all of them. */
+	issue_apps: opt(IssueApps),
 };
 export const Wanted = obj(WANTED);
 export type Wanted = Static<typeof Wanted>;
@@ -48,5 +55,11 @@ export const ChatRule = factoryPlugin.remote("chat-rule", {
 		standing: method(obj({}), Standing),
 		/** `person`: who wrote there last. No `factory`: the only one whose settings they may change. */
 		askFor: method(obj({ person: PersonId, factory: opt(FactoryId), wanted: Wanted }), obj({ text: str() })),
+		/** All that is set, as JSON, for who may change it. */
+		settings: method(obj({ person: PersonId, factory: opt(FactoryId) }), obj({ text: str() })),
+		configure: method(
+			obj({ person: PersonId, factory: opt(FactoryId), change: ChangedByChat }),
+			obj({ text: str() }),
+		),
 	},
 });

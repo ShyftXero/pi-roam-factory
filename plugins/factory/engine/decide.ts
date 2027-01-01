@@ -28,6 +28,7 @@ import { keyOf } from "./identity.ts";
 import { asSeen, hasItsAuthorLeft, newItem } from "./item.ts";
 import { learntAfter } from "./lessons.ts";
 import { finishedIn, isAMergeOfOurs, onTheirWay, whyNotBegun } from "./line.ts";
+import { isOurs } from "./own-logins.ts";
 import { whatIsPrivateIn } from "./privacy.ts";
 import { isHeldByMain, isTheRepairOfMain, newestFor, repairsMain } from "./red-main.ts";
 import { isAnAnswer, isShownByGitHub } from "./row.ts";
@@ -463,9 +464,8 @@ export class Decision {
 
 	/** A session writes the text of its pull request and its comments itself, so they are looked at afterwards. */
 	#whatIsPrivateIn({ title, body, threads, answers }: Pull): string | null {
-		const { viewer } = this.#seen.repository;
 		const comments = [...threads.flatMap((thread) => thread.comments), ...answers];
-		const own = comments.filter(({ author }) => author === viewer).map(({ text }) => text);
+		const own = comments.filter(({ author }) => isOurs(this.#seen.repository, author)).map(({ text }) => text);
 		// What a person wrote on a card may stand there since before, so only what is still to be posted is held to it.
 		const priv = { ...privateFor(this.#given, this.#seen.repository), said: [] };
 		return whatIsPrivateIn([title, body, ...own].join("\n"), priv);

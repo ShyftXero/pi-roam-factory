@@ -40,6 +40,7 @@ const shipped: Engine = {
 	rulesTouched: ENGINE.rulesTouched,
 	ruleText: ENGINE.ruleText,
 	askedFrom: ({ since }) => since,
+	provenAccount: ENGINE.provenAccount,
 };
 beforeEach(async () => {
 	setsUp = false;

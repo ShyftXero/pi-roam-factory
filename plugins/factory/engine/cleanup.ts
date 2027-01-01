@@ -1,6 +1,7 @@
 // Finished work leaves nothing behind: its folders, its local branch, and its branch on GitHub after a merge.
 
 import { readPullBehind } from "./github.ts";
+import { isOurs } from "./own-logins.ts";
 import type { RunProgram } from "./run.ts";
 import type { Item } from "./shapes.ts";
 import { BRANCH_PREFIX, type PullBehind, type Repository } from "./things.ts";
@@ -54,7 +55,7 @@ async function removeAll(
 
 	if (!(await clone.removeWork(item, { pull, evenIfUnsaved })))
 		return `The folder ${clone.folderOf(item, "code")} holds work that is not on GitHub. It is kept until ${keptUntil}.`;
-	if (item.state !== "merged" || pull === null || pull.author !== repository.viewer) return null;
+	if (item.state !== "merged" || pull === null || !isOurs(repository, pull.author)) return null;
 	return removeMergedBranch(clone, { item, branch, pull, isBuiltOn });
 }
 

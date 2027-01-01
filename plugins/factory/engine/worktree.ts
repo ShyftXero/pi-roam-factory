@@ -17,10 +17,12 @@ import {
 } from "./gh.ts";
 import { guardReview, guardWork, writeGuard } from "./guard.ts";
 import { mustBeAlone, setKeptHere } from "./kept-here.ts";
+import { committerOf } from "./own-logins.ts";
 import { PAGE_SCRIPT } from "./page-script.generated.ts";
 import { removeBeside, tearDown } from "./provision.ts";
 import type { RunProgram } from "./run.ts";
 import { type Item, judges, type Start, type Task } from "./shapes.ts";
+import { as, signInFolder } from "./sign-in-as.ts";
 import type { Pull, PullBehind, Repository } from "./things.ts";
 import { says, Trouble } from "./trouble.ts";
 
@@ -112,6 +114,7 @@ export class Clone {
 		const note = await this.#checkOutBranch(folder, work.branch ?? "");
 		await guardWork(this.#run, folder, { branch: work.branch ?? "", passages });
 		await this.#keepHere(folder);
+		await signInFolder(this.#run, folder, this.#github);
 		return { folder, note };
 	}
 
@@ -225,16 +228,20 @@ export class Clone {
 		const now = await this.headOnGitHub(branch);
 		if (now === null) return true;
 		if (now !== head) return false;
-		await this.#git("push", `--force-with-lease=${branch}:${head}`, "origin", `:refs/heads/${branch}`);
+		// An account of its own can't go by the person's key for ssh, so it takes the address.
+		const isItsOwn = (this.#github.accounts?.general.length ?? 0) > 0;
+		const where = isItsOwn ? this.#github.url : "origin";
+		const args = [`--force-with-lease=${branch}:${head}`, where, `:refs/heads/${branch}`];
+		await git(as(this.#run, this.#github, "general"), this.folder, "push", ...args);
 		return true;
 	}
 
 	/** Only in this clone's own settings, and never over a name that is there already. */
 	async #letSessionsCommitAndPush(): Promise<void> {
-		const { viewerName, viewerEmail } = this.#github;
+		const { name: own, email } = committerOf(this.#github);
 		for (const [name, value] of [
-			["user.name", viewerName],
-			["user.email", viewerEmail],
+			["user.name", own],
+			["user.email", email],
 		] as const)
 			if ((await this.#git("config", "--default", "", "--get", name)).trim() === "")
 				await this.#git("config", "--local", name, value);

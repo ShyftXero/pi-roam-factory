@@ -12,11 +12,13 @@ import type { builtOnOpen, Conflict, clashesWithBase, Joined, joinPieces, Landin
 import { pieceOf } from "./line.ts";
 import type * as oneCommit from "./one-commit.ts";
 import type { No, Rules } from "./one-commit.ts";
+import { committerOf } from "./own-logins.ts";
 import { passagesFor, passagesOfSaid, placesOf, tellsAWeakness, whyNotToPost } from "./privacy.ts";
 import { isRed } from "./red-main.ts";
 import { postAnswers } from "./replies.ts";
 import type { RunProgram } from "./run.ts";
 import type { Item, Run, Seen, TickInput, Unsent } from "./shapes.ts";
+import { as } from "./sign-in-as.ts";
 import { type Issue, isPull, type Pull } from "./things.ts";
 import { says, Trouble } from "./trouble.ts";
 import { nameOf } from "./words.ts";
@@ -182,22 +184,26 @@ export class Sender {
 
 	/** Opens one pull request with what `items` brought, a commit each. */
 	async openTogether(items: readonly Item[], commits: readonly string[], pull: Landing): Promise<boolean> {
-		const { run, hands, seen } = this.#desk;
+		const { hands, seen } = this.#desk;
 		const { defaultBranch: base } = seen.repository;
 		return this.stoppedByAny(items, async () => {
 			const what = { branch: pull.branch, base, before: null, commit: commits.at(-1) ?? "", commits };
 			const all = await Promise.all(items.map((item) => this.#rulesFor(item)));
 			const rules = { words: [], passages: all.flatMap(({ passages }) => passages), isAllowed: true };
-			const sent = await hands.sendCommit(run, this.#place(), what, rules);
+			const sent = await hands.sendCommit(this.#asDev(), this.#place(), what, rules);
 			if (sent.kind !== "sent")
 				throw new Trouble(sent.kind === "moved" ? `Somebody else pushed to ${pull.branch}.` : sent.why);
 			await this.#openPull({ title: pull.title, body: pull.text, branch: pull.branch });
 		});
 	}
 
+	#asDev(): RunProgram {
+		return as(this.#desk.run, this.#desk.seen.repository, "dev");
+	}
+
 	async #openPull(pull: Parameters<typeof openPull>[2]): Promise<void> {
 		try {
-			await openPull(this.#desk.run, this.#desk.seen.repository, pull);
+			await openPull(this.#asDev(), this.#desk.seen.repository, pull);
 		} catch (error) {
 			if (!says(error, "already exists")) throw error;
 		}
@@ -219,8 +225,7 @@ export class Sender {
 
 	#commitOf({ branch }: Item, { base, before, commit: former, title, at }: Unsent) {
 		const { run, seen, hands } = this.#desk;
-		const { viewerName: name, viewerEmail: email } = seen.repository;
-		const words = { title, author: { name, email }, at };
+		const words = { title, author: committerOf(seen.repository), at };
 		return hands.makeCommit(run, this.#place(), { branch: branch ?? "", base, before, former }, words);
 	}
 
@@ -299,12 +304,12 @@ export class Sender {
 
 	/** Where it isn't, the work has gone on to what comes of that. */
 	async #isSent(item: Item, unsent: Unsent, commit: string): Promise<boolean> {
-		const { run, hands } = this.#desk;
+		const { hands } = this.#desk;
 		const what = { branch: item.branch ?? "", base: unsent.base, before: unsent.before, commit };
 		// What GitHub acts on by itself is asked about before the merge of a private repository.
 		const isAllowed = unsent.allowed === commit || !this.#desk.seen.repository.isPublic;
 		const rules = { ...(await this.#rulesFor(item)), isAllowed };
-		const sent = await hands.sendCommit(run, this.#place(), what, rules);
+		const sent = await hands.sendCommit(this.#asDev(), this.#place(), what, rules);
 		if (sent.kind === "moved") this.step("somebody pushed meanwhile", item);
 		else if (sent.kind === "refused" || sent.kind === "never") this.heldBack(item, sent);
 		else if (sent.kind === "asks") {
@@ -316,13 +321,14 @@ export class Sender {
 
 	/** Each once, also when it is sent again after a stop in between. */
 	async #sayTheRest(item: Item, unsent: Unsent, thing: Issue | Pull): Promise<void> {
-		const { run, seen } = this.#desk;
+		const { seen } = this.#desk;
 		const { title, text, answers } = unsent;
 		if (!isPull(thing)) {
 			return this.#openPull({ title, body: text, branch: item.branch ?? "" });
 		}
-		if (thing.openedByFactory && text !== thing.body) await rewriteText(run, seen.repository, thing.number, text);
-		await postAnswers(run, seen.repository.name, thing, answers, item.newestWord);
+		if (thing.openedByFactory && text !== thing.body)
+			await rewriteText(this.#asDev(), seen.repository, thing.number, text);
+		await postAnswers(this.#asDev(), seen.repository.name, thing, answers, item.newestWord);
 	}
 
 	/** For the agent that repairs it. It takes the place of a note that begins with `instead`. */

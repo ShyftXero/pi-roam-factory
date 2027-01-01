@@ -40,7 +40,7 @@ export function chatMembers(parts: Parts): Members {
 
 async function workOf(parts: Parts, asked: Asked, ctx: Context): Promise<string> {
 	const { rows, reach, tx } = parts;
-	const { factory, repository, item, steps, issueApps } = await tx(async (own) => {
+	const { factory, repository, item, steps, issueApps, accounts } = await tx(async (own) => {
 		const at = await placeOf(parts, own, asked);
 		const found = await itemOf(parts, own, at, asked);
 		return {
@@ -49,6 +49,7 @@ async function workOf(parts: Parts, asked: Asked, ctx: Context): Promise<string>
 			item: found,
 			steps: found === undefined ? [] : await rows.stepsOf(own, found),
 			issueApps: await rows.issueAppsOf(own, asked.factory),
+			accounts: await rows.accountsOf(own, asked.factory),
 		};
 	}, ctx);
 	const line = item === undefined ? undefined : boardLine(item);
@@ -56,7 +57,12 @@ async function workOf(parts: Parts, asked: Asked, ctx: Context): Promise<string>
 	const why = line === undefined ? "" : whyOf(line, AS_ON_THE_BOARD);
 	const about = { why, steps: steps.map(takenStep) };
 	if (factory === undefined || number === null) return workText(line, about, null);
-	const said = await askEngine(reach, factory, (use, run) => use.onGitHub(run, repository, number, issueApps), ctx);
+	const said = await askEngine(
+		reach,
+		factory,
+		(use, run) => use.onGitHub(run, repository, number, issueApps, accounts),
+		ctx,
+	);
 	return workText(line, about, said.kind === "failed" ? `GitHub could not be read: ${said.text}` : said.answer);
 }
 

@@ -54,7 +54,7 @@ query($owner: String!, $name: String!, $label: String!, $after: String) {
 }`;
 
 export const PULLS = `
-query($owner: String!, $name: String!, $viewer: String!, $after: String) {
+query($owner: String!, $name: String!, $after: String) {
   repository(owner: $owner, name: $name) {
     pullRequests(states: OPEN, first: 25, after: $after, orderBy: {field: CREATED_AT, direction: ASC}) {
       pageInfo { hasNextPage endCursor }
@@ -77,7 +77,7 @@ query($owner: String!, $name: String!, $viewer: String!, $after: String) {
             }
           }
         }
-        own: reviews(author: $viewer, last: 20) { nodes { ...review } }
+        reviews(last: 100) { nodes { ...review } }
         latestOpinionatedReviews(writersOnly: true, first: 100) { pageInfo { hasNextPage } nodes { ...review } }
         comments(last: 100) { nodes { createdAt body authorAssociation author { __typename login } } }
         reviewThreads(first: 100) { pageInfo { hasNextPage } nodes { isResolved } }

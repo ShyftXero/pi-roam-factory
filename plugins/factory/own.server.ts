@@ -18,6 +18,7 @@ import {
 	WorkspaceId,
 } from "@earendil-works/pi-roam/v1";
 import { Location, ModelChoice } from "@earendil-works/pi-roam/v1/harness";
+import { ACCOUNTS_ASKED, Accounts } from "./accounts.ts";
 import { Answerer, AskedFirst, Decided, HandedAdvice } from "./advice.ts";
 import { Wanted } from "./chat-rule.ts";
 import {
@@ -65,6 +66,10 @@ export const FactoryStore = factoryPlugin.local("store", {
 		/** The apps whose issues count; no row: nobody named any. */
 		issueApps: queries(IssueApps, { of: obj(ONE) }),
 		setIssueApps: method(obj({ ...ONE, apps: IssueApps })),
+		/** In whose names it writes on GitHub; no row: as the machine's sign-in alone. */
+		accounts: queries(Accounts, { of: obj(ONE) }),
+		/** Tries the accounts first. */
+		setAccounts: method(obj({ ...ONE, ...ACCOUNTS_ASKED })),
 		/** Its loops in their order. */
 		loops: queries(Loop, { of: obj(ONE) }),
 		/** Its repositories by name. */

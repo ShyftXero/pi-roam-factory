@@ -16,19 +16,21 @@ import {
 } from "@earendil-works/pi-roam/v1";
 import type { Location } from "@earendil-works/pi-roam/v1/harness";
 import { Things } from "@earendil-works/pi-roam/v1/server";
+import type { Account, Role } from "./accounts.ts";
 import type { Wanted } from "./chat-rule.ts";
 import { type FactoryId, LOOPS, type Settings } from "./contract.ts";
 import { onOneLine } from "./engine/marks.ts";
 import { DO_MORE } from "./engine/own-words.ts";
 import type { Item, RepositoryEntry } from "./engine/shapes.ts";
 import { askEngine, wordsOf } from "./engine-call.ts";
-import { CHANGED, elsewhere, namesOnList, STAYS, THERE_ALREADY, wantOf } from "./more-place.ts";
+import { CHANGED, elsewhere, namesOnList, THERE_ALREADY, wantOf } from "./more-place.ts";
+import { itsAccounts, itsIssueApps } from "./more-trust.ts";
 import { loopName } from "./names.ts";
-import { askerOf, DAY, isMore, LOOP_OFF, MORE, MORE_TOLD, shownFrom } from "./question-keys.ts";
+import { askerOf, DAY, isMore, LOOP_OFF, MORE, MORE_TOLD, STAYS, shownFrom } from "./question-keys.ts";
 import { answererOf, namesOf, type Said } from "./question-run.ts";
 import { notAsked } from "./refused.ts";
 import { NOT_ANSWERED, putQuestion, takeBack } from "./store-acts.ts";
-import { addedTo, changed, switched } from "./store-changes.ts";
+import { accountsSet, addedTo, changed, issueAppsSet, switched } from "./store-changes.ts";
 import type { Parts } from "./store-parts.ts";
 import { type FactoryLine, isAnswered, type QuestionLine, type RepositoryLine } from "./tables.ts";
 import { pageTexts } from "./texts.ts";
@@ -47,6 +49,8 @@ export type Asking = {
 /** What `person` wants, its machine found. A question's row keeps it in the place of a loop. */
 export type Want = Pick<Wanted, "merge" | "repository" | "loop" | "on"> & {
 	readonly location?: Location;
+	readonly accounts?: { readonly role: Role; readonly accounts: readonly Account[] };
+	readonly issueApps?: readonly string[];
 	readonly person: PersonId;
 };
 
@@ -136,10 +140,12 @@ async function givesNoMore({ rows }: Parts, tx: Tx, { factory, wanted, session }
 
 async function act(parts: Parts, tx: Tx, line: FactoryLine, want: Want): Promise<void> {
 	const { factory } = line;
-	const { merge, repository, loop, on } = want;
+	const { merge, repository, loop, on, accounts, issueApps } = want;
 	const isListed = (await parts.rows.everyRepository(tx)).some((each) => each.name === repository?.toLowerCase());
 	if (merge !== undefined) await changed(parts, tx, line, { merge });
 	if (repository !== undefined && !isListed) await addedTo(parts, tx, line, { repository });
+	if (accounts !== undefined) await accountsSet(parts, tx, factory, accounts);
+	if (issueApps !== undefined) await issueAppsSet(parts, tx, factory, issueApps);
 	if (loop !== undefined) await switched(parts, tx, factory, (each) => (each === loop ? on : undefined));
 }
 
@@ -249,6 +255,8 @@ async function shownFor(parts: Parts, factory: FactoryId, want: Want, ctx: Ctx<P
 	const at = { parts, line, where, names, items: items.map(({ item }) => item) };
 	if (want.merge !== undefined) return itsMerge(at, want.merge);
 	if (want.loop !== undefined) return itsLoop(at, want.loop, want.on === true, ctx);
+	if (want.accounts !== undefined) return itsAccounts(at, want.accounts, ctx);
+	if (want.issueApps !== undefined) return itsIssueApps(at, want.issueApps, ctx);
 	if (want.location !== undefined) return elsewhere(at, { location: want.location, person: want.person }, ctx);
 	return oneMore(at, want.repository ?? "", every, ctx);
 }

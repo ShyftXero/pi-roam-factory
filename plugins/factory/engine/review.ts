@@ -1,5 +1,6 @@
 // Posts a review on GitHub, once, and closes the open findings of the earlier ones.
 
+import type { Account } from "../accounts.ts";
 import { isAsItWasRead, mayBeMet } from "./comments-met.ts";
 import { askGraphql, askRestPages, sendRest } from "./gh.ts";
 import { readChangedLines } from "./github.ts";
@@ -12,6 +13,7 @@ import {
 	reviewMark,
 	withoutMarks,
 } from "./marks.ts";
+import { isOurs } from "./own-logins.ts";
 import { looksInWords, picturesIn, postPictures } from "./pictures.ts";
 import { type Private, tellsAWeakness, whatIsPrivateIn } from "./privacy.ts";
 import { REPLY, RESOLVE_THREAD } from "./questions.ts";
@@ -41,13 +43,13 @@ export async function postReview(
 	const place = `repos/${repository.name}/pulls/${pull.number}/reviews`;
 
 	if (repository.isPublic) {
-		await sayOnce(run, place, repository.viewer, mark);
+		await sayOnce(run, place, repository, mark);
 		return null;
 	}
-	if (!(await isPosted(run, place, repository.viewer, mark))) {
+	if (!(await isPosted(run, place, repository, mark))) {
 		const changed = await readChangedLines(run, repository, pull.number);
 		await send(run, { place, review, mark, priv, changed });
-		if (!(await isPosted(run, place, repository.viewer, mark)))
+		if (!(await isPosted(run, place, repository, mark)))
 			throw new Trouble(`GitHub took the review of #${pull.number}, but doesn't show it yet.`, { retry: true });
 	}
 
@@ -57,14 +59,51 @@ export async function postReview(
 	return whyNot(showPictures(run, repository, review, folder));
 }
 
+export function reviewerIn(accounts: Repository["accounts"]): Account | undefined {
+	return accounts?.review.find(({ kind }) => kind === "app");
+}
+
+/** What a check of the reviewer is called: a repository can demand it of this very app before a merge. */
+export function checkNameOf({ name }: Pick<Account, "name">): string {
+	return `review/${name}`;
+}
+
+/** Whether it says already what the reviewer's check has to, or there is no such check. */
+export async function isMarked(run: RunProgram, { name, accounts }: Repository, head: string): Promise<boolean> {
+	const reviewer = reviewerIn(accounts);
+	if (reviewer === undefined) return true;
+	const all = await askRestPages(run, `repos/${name}/commits/${head}/statuses?per_page=100`);
+	return all.some((each) => each.at("context").text === checkNameOf(reviewer));
+}
+
+/** Has the commit carry the reviewer's own check, where an app reviews. What a person did with it stands. */
+export async function markCommit(
+	run: RunProgram,
+	{ name, accounts }: Repository,
+	head: string,
+	isPassed: boolean,
+): Promise<void> {
+	const reviewer = reviewerIn(accounts);
+	if (reviewer === undefined) return;
+	await sendRest(run, "POST", `repos/${name}/statuses/${head}`, {
+		state: isPassed ? "success" : "failure",
+		context: checkNameOf(reviewer),
+		description: isPassed ? "The factory's review passed" : "The factory's review found something to change",
+	});
+}
+
 /** GitHub hears that exactly this commit was read before it came there. */
-export function sayThatItWasRead(run: RunProgram, { name, viewer }: Repository, { number, head }: Pull): Promise<void> {
-	return sayOnce(run, `repos/${name}/pulls/${number}/reviews`, viewer, { head, verdict: "pass", begun: head });
+export function sayThatItWasRead(run: RunProgram, repository: Repository, { number, head }: Pull): Promise<void> {
+	return sayOnce(run, `repos/${repository.name}/pulls/${number}/reviews`, repository, {
+		head,
+		verdict: "pass",
+		begun: head,
+	});
 }
 
 /** In a public repository nobody has read what a reviewer writes, so these words are always the same. */
-async function sayOnce(run: RunProgram, place: string, viewer: string, mark: ReviewMark): Promise<void> {
-	if (await isPosted(run, place, viewer, mark)) return;
+async function sayOnce(run: RunProgram, place: string, repository: Repository, mark: ReviewMark): Promise<void> {
+	if (await isPosted(run, place, repository, mark)) return;
 	const commit = mark.head.slice(0, 7);
 	const body =
 		mark.verdict === "pass"
@@ -164,10 +203,11 @@ async function send(run: RunProgram, { place, review, mark, priv, changed }: ToS
 	}
 }
 
-async function isPosted(run: RunProgram, place: string, viewer: string, mark: ReviewMark): Promise<boolean> {
+async function isPosted(run: RunProgram, place: string, repository: Repository, mark: ReviewMark): Promise<boolean> {
 	return (await askRestPages(run, `${place}?per_page=100`)).some(
 		(review) =>
-			review.at("user").maybe?.at("login").text === viewer && review.at("body").text.includes(reviewMark(mark)),
+			isOurs(repository, review.at("user").maybe?.at("login").text ?? null) &&
+			review.at("body").text.includes(reviewMark(mark)),
 	);
 }
 

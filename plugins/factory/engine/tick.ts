@@ -1,5 +1,6 @@
 // One tick: look at GitHub, decide, do what the engine does itself, and hand the rest to the plugin.
 
+import type { Role } from "../accounts.ts";
 import { privateFor } from "./behind.ts";
 import { runCancelledAgain } from "./cancelled.ts";
 import { itsChecksAllowAReview } from "./case.ts";
@@ -18,6 +19,7 @@ import { ruleIn } from "./lessons.ts";
 import { look } from "./look.ts";
 import { readMarks } from "./look-twice.ts";
 import { makeCommit, sendCommit, whyNotToSend } from "./one-commit.ts";
+import { backToItsReviewer, type Marking, mark, markWhatPassed, troubleOf } from "./own-check.ts";
 import { ownNames } from "./own-names.ts";
 import { showsOnGitHub } from "./pictures.ts";
 import { passagesFor, passagesOfSaid, placesOf, whyNotToPost } from "./privacy.ts";
@@ -31,6 +33,7 @@ import { asksIn, sensitiveIn } from "./sensitive.ts";
 import {
 	DONE,
 	type Item,
+	isPass,
 	judges,
 	type ReviewToPost,
 	type Seen,
@@ -39,6 +42,7 @@ import {
 	type TickOutput,
 	type Unsent,
 } from "./shapes.ts";
+import { as } from "./sign-in-as.ts";
 import { type Issue, isPull, type Pull, type PullNow } from "./things.ts";
 import { DAY } from "./time.ts";
 import { says, Trouble } from "./trouble.ts";
@@ -70,7 +74,8 @@ export async function tick(
 	if (count > 0) await wait();
 	const now = count === 0 ? before : await look(run, given);
 	const { seen, log } = await runCancelledAgain(run, given, now);
-	const output = await new Tick({ run, given, seen, wait, unposted, hands }).go();
+	const input = await backToItsReviewer(run, given, seen);
+	const output = await new Tick({ run, given: input, seen, wait, unposted, hands }).go();
 	return { ...output, log: [...log, ...output.log] };
 }
 
@@ -117,6 +122,7 @@ class Tick {
 		if (await this.#sender.sendAll()) await this.#wait();
 		await this.#openPulls();
 		await this.#postReviews();
+		await markWhatPassed(this.#marking(), this.#given);
 		await this.#mergeAll();
 		await this.#closeWhatIsEmpty();
 		await this.#prepareFolders();
@@ -188,7 +194,7 @@ class Tick {
 		for (const before of bringUps) {
 			const pull = this.#things.get(before.key);
 			if (pull === undefined || !isPull(pull)) continue;
-			const got = await gotWhatIsNew(this.#run, this.#seen.repository.name, pull);
+			const got = await gotWhatIsNew(this.#as("general"), this.#seen.repository.name, pull);
 			if (got === true) log.push(`${nameOf(before)}: GitHub merges what is new on ${pull.base} into it.`);
 			else if (got && before.state === "ready") this.#refused(before, got);
 			else {
@@ -208,7 +214,7 @@ class Tick {
 			);
 			const trouble =
 				found === null
-					? await troubleOf(openPull(this.#run, this.#seen.repository, pull))
+					? await troubleOf(openPull(this.#as("dev"), this.#seen.repository, pull))
 					: new Trouble(`Its pull request isn't opened: the text holds ${found}.`, { isOurs: true });
 			if (trouble && !says(trouble, "already exists")) this.#refused(pull.item, trouble);
 		}
@@ -220,16 +226,28 @@ class Tick {
 		for (const review of reviews) {
 			const trouble = await troubleOf(this.#postReview(review));
 			if (trouble) this.#refused(review.item, trouble);
+			// One that a second agent has to look at, too, hasn't passed yet.
+			else if (this.#decision.items.get(review.item.key)?.state !== "second-look")
+				await mark(this.#marking(), { ...review.pull, head: review.verdict.head }, isPass(review.verdict));
 		}
 		for (const { item, pull } of this.#decision.wereRead) {
-			const trouble = await troubleOf(sayThatItWasRead(this.#run, this.#seen.repository, pull));
+			const trouble = await troubleOf(sayThatItWasRead(this.#as("review"), this.#seen.repository, pull));
 			if (trouble) this.#refused(item, trouble);
+			else await mark(this.#marking(), pull, true);
 		}
 		if (reviews.length > 0) await this.#wait();
 	}
 
+	#as(role: Role): RunProgram {
+		return as(this.#run, this.#seen.repository, role);
+	}
+
+	#marking(): Marking {
+		return { run: this.#run, repository: this.#seen.repository, pulls: this.#seen.pulls, decision: this.#decision };
+	}
+
 	async #postReview(review: ReviewToPost): Promise<void> {
-		const missing = await postReview(this.#run, this.#seen.repository, review, {
+		const missing = await postReview(this.#as("review"), this.#seen.repository, review, {
 			priv: privateFor(this.#given, this.#seen.repository),
 			folder: showsOnGitHub(this.#given.settings, this.#seen.repository)
 				? this.#clone.folderOf(review.item, "review")
@@ -243,7 +261,8 @@ class Tick {
 	/** GitHub shows it open a moment longer, and it would begin anew. */
 	async #closeWhatIsEmpty(): Promise<void> {
 		const { closings } = this.#decision;
-		for (const { number } of closings) if (number !== null) await closePull(this.#run, this.#seen.repository, number);
+		for (const { number } of closings)
+			if (number !== null) await closePull(this.#as("general"), this.#seen.repository, number);
 		if (closings.length > 0) await this.#wait();
 	}
 
@@ -260,7 +279,7 @@ class Tick {
 		const pull = this.#things.get(item.key);
 		if (item.number === null || pull === undefined || !isPull(pull)) return;
 
-		const trouble = await troubleOf(merge(this.#run, repository, pull, head));
+		const trouble = await troubleOf(merge(this.#as("general"), repository, pull, head));
 		if (trouble === null) return this.#step("merged on GitHub", item);
 
 		const now = await this.#readAfterARefusal(item.number, head);
@@ -472,14 +491,4 @@ function isNew({ kind, unsent }: Item): boolean {
 /** Whether both are work on one branch. A pull request out of a fork has none here, so it shares none. */
 function sharesBranch({ branch }: Item, other: Item): boolean {
 	return branch !== null && branch === other.branch;
-}
-
-async function troubleOf(attempt: Promise<void>): Promise<Trouble | null> {
-	try {
-		await attempt;
-		return null;
-	} catch (error) {
-		if (error instanceof Trouble) return error;
-		throw error;
-	}
 }

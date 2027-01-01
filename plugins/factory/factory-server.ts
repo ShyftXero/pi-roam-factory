@@ -19,6 +19,7 @@ import type { Location } from "@earendil-works/pi-roam/v1/harness";
 import { People, type ThingImplementArgs, Things, thingServer } from "@earendil-works/pi-roam/v1/server";
 import { LoopsAnywhere } from "../loops/contract.server.ts";
 import { startFolder, usable } from "../shared/machine-use.ts";
+import { NO_ACCOUNTS } from "./accounts.ts";
 import { type FactoryId, FactoryKind, LOOPS, PRESETS } from "./contract.ts";
 import { figuresOf } from "./figures.ts";
 import { isLookBackOfAnother, lookBackOf } from "./look-back-id.ts";
@@ -113,6 +114,7 @@ function openHeld({
 		fallbacks: self.liveQuery(stepStore.fallbacks.of, one, { first: 1 }),
 		skillSets: self.liveQuery(skillStore.sets.of, one, { first: ROWS_MAX }),
 		issueApps: self.liveQuery(store.issueApps.of, one, { first: 1 }),
+		accounts: self.liveQuery(store.accounts.of, one, { first: 1 }),
 	};
 }
 
@@ -133,12 +135,14 @@ function stateOf(held: Held) {
 		fallbacks,
 		skillSets,
 		issueApps,
+		accounts,
 	} = held;
 	const one = { factory };
 	return {
 		settings: () => self.derive([kept], ([{ rows }]) => rowOf(rows).settings),
 		skillSets: () => self.derive([skillSets], ([{ rows }]) => rows),
 		issueApps: () => self.derive([issueApps], ([{ rows }]) => rows[0] ?? []),
+		accounts: () => self.derive([accounts], ([{ rows }]) => rows[0] ?? NO_ACCOUNTS),
 		catalog: () => self.derive([kept], ([{ rows }]) => rowOf(rows).catalog),
 		pause: () => self.derive([kept], ([{ rows }]) => rowOf(rows).pause),
 		steps: () => self.derive([steps, kept], ([set, { rows }]) => stepsOf(set.rows, rowOf(rows).settings)),
@@ -290,6 +294,10 @@ function settingMembers({ factory, workspace, caller, store, stepStore, kept, fa
 		setIssueApps: async ({ apps }, ctx) => {
 			if (caller.kind !== "person") throw forbidden("souliane.factory: a person chooses whose issues count");
 			return store.setIssueApps({ factory, apps }, ctx);
+		},
+		setAccounts: async (asked, ctx) => {
+			if (caller.kind !== "person") throw forbidden("souliane.factory: a person chooses the accounts");
+			return store.setAccounts({ factory, ...asked }, ctx);
 		},
 		findRepositories: (ctx) => store.find({ factory }, ctx),
 		checkRepository: (args, ctx) => store.check({ factory, ...args }, ctx),

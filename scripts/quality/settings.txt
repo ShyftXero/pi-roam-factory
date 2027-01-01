@@ -60,6 +60,9 @@ factory: page | Steps > Shipping > Model
 factory: page | Steps > Shipping > Longest time
 factory: page | Steps > Shipping > Instruction
 factory: page | Skills > Add a set
+factory: page | Accounts on GitHub > Building
+factory: page | Accounts on GitHub > Reviewing
+factory: page | Accounts on GitHub > Everything else
 factory: page | General > Label
 factory: page | General > Apps whose issues count
 factory: page | General > Delete sessions after

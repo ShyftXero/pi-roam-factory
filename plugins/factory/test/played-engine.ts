@@ -26,6 +26,7 @@ export default defineFacet((_host, self) => {
 		rulesTouched: (...given) => played().rulesTouched(...given),
 		ruleText: (...given) => played().ruleText(...given),
 		askedFrom: (...given) => played().askedFrom(...given),
+		provenAccount: (...given) => played().provenAccount(...given),
 	});
 });
 `;

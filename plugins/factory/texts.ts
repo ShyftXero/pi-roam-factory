@@ -242,6 +242,20 @@ export const pageTexts = {
 	chatsHandOver: "Chats here hand their work to Factory",
 	chatsHandOverLine:
 		"In this project, a chat's agent changes no code and runs no command: it writes tickets for the factory and watches over them.",
+	accounts: "Accounts on GitHub",
+	accountsLine:
+		"In whose name Factory writes there. The next account steps in where GitHub refuses one. It reads with the machine's own sign-in.",
+	accountsNone: "The machine's sign-in",
+	accountsDev: "Building",
+	accountsDevLine: "Commits, pull requests and answers.",
+	accountsReview: "Reviewing",
+	accountsReviewLine: "Reviews. An app also sets the check review/<its name>, which a repository can demand.",
+	accountsGeneral: "Everything else",
+	accountsGeneralLine: "Merges, labels and tidying up.",
+	accountsField: "One account on each line",
+	accountsHelp:
+		"An app: its name, its number and the path of its key on the factory's machine, such as my-app 12345 ~/keys/my-app.pem. A user who is signed in to gh there: the name alone. Each is tried before it is saved.",
+	accountsInvalid: "Write an app's name, number and key path, or a user's name alone. At most 10.",
 	issueApps: "Apps whose issues count",
 	issueAppsLine: "Issues these GitHub Apps write are built without asking you first, as if you had written them.",
 	issueAppsNone: "None",

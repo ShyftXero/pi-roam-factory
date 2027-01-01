@@ -87,7 +87,8 @@ export type Refusal = { readonly stderr: string; readonly code?: number };
 export type Call = { readonly args: readonly string[]; readonly stdin: string };
 
 export function person(login: string): Account {
-	return { __typename: "User", login };
+	// GraphQL leaves away what REST puts behind an app's name.
+	return { __typename: login.endsWith("[bot]") ? "Bot" : "User", login: login.replace("[bot]", "") };
 }
 
 /** What GitHub says of a text and its author. */
@@ -109,6 +110,8 @@ export class PlayedGitHub {
 	readonly calls: Call[] = [];
 
 	viewer = OWNER;
+	/** What was set on commits, the oldest first. */
+	readonly statuses: { readonly head: string; readonly context: string; readonly state: string }[] = [];
 	pageSize = 50;
 	/** What GitHub's clock says when a pull request is opened. */
 	clockSays = "2026-12-22T09:00:00Z";
@@ -140,7 +143,7 @@ export class PlayedGitHub {
 	};
 	readonly issues = new Map<number, PlayedIssue>();
 	readonly pulls = new Map<number, PlayedPull>();
-	readonly reviews = new Map<number, { user: { login: string } | null; body: string }[]>();
+	readonly reviews = new Map<number, { user: { login: string } | null; commit_id?: string; body: string }[]>();
 	readonly files = new Map<number, PlayedFile[]>();
 	hasGitleaks = true;
 	/** What git says of its version; left out: what the real one says. */
@@ -331,8 +334,9 @@ export class PlayedGitHub {
 		const pulls = [...this.pulls.values()].filter((pull) => pull.ended === null);
 		return this.#page(
 			"pullRequests",
-			pulls.map(({ ended, endedAt, reviewThreads: { pageInfo, nodes: threads }, ...fields }) => ({
+			pulls.map(({ ended, endedAt, reviewThreads: { pageInfo, nodes: threads }, own, ...fields }) => ({
 				...fields,
+				reviews: own,
 				id: `pull-${fields.number}`,
 				reviewThreads: { pageInfo, nodes: threads.map(({ isResolved }) => ({ isResolved })) },
 			})),
@@ -377,6 +381,8 @@ export class PlayedGitHub {
 			[/^pulls\/(\d+)\/files\?/, (number) => [(this.files.get(Number(number)) ?? FILES).map(withChanges)]],
 			[/^contents\/(.+)$/, (path) => the(new Map(), path)],
 			[/^compare\//, () => ({ behind_by: 0 })],
+			[/^commits\/(\w+)\/statuses\?/, (head) => [this.statuses.filter((each) => each.head === head)]],
+			[/^statuses\/(\w+)$/, (head) => this.statuses.push({ head, ...JSON.parse(stdin) })],
 			[/^pulls\/(\d+)\/merge$/, (number) => this.#merge(the(this.pulls, number), JSON.parse(stdin))],
 		];
 		if (short in this.rest) return this.rest[short];
@@ -435,7 +441,10 @@ export class PlayedGitHub {
 
 	#review(pull: PlayedPull, sent: SentReview): unknown {
 		const known = this.reviews.get(pull.number) ?? [];
-		this.reviews.set(pull.number, [...known, { user: { login: this.viewer }, body: sent.body }]);
+		this.reviews.set(pull.number, [
+			...known,
+			{ user: { login: this.viewer }, commit_id: sent.commit_id, body: sent.body },
+		]);
 		const minute = String(pull.own.nodes.length).padStart(2, "0");
 		const review = said(this.viewer, "COMMENTED", { head: sent.commit_id, body: sent.body });
 		pull.own.nodes.push({ ...review, submittedAt: `2026-12-22T11:${minute}:00Z` });

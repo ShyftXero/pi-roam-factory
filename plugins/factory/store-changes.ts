@@ -2,8 +2,10 @@
 // one transaction, after which the routine looks at once.
 
 import { type Context, epochNow, type Implementation, NO_TIME, type Tx } from "@earendil-works/pi-roam/v1";
+import { type Account, NO_ACCOUNTS, type Role } from "./accounts.ts";
 import { type FactoryId, LOOPS, type Settings } from "./contract.ts";
 import type { FactoryStore } from "./own.server.ts";
+import { provenAccounts } from "./proven-accounts.ts";
 import { isMore, LOOP_OFF } from "./question-keys.ts";
 import { refused } from "./refused.ts";
 import { chosenOf, loopsOn, settingsOf } from "./rows.ts";
@@ -49,7 +51,7 @@ async function change<T>(
 /** The making of a factory, its end, and its settings. */
 export function factoryChanges(
 	parts: Parts,
-): Pick<Members, "make" | "forget" | "change" | "setIssueApps" | "placed" | "places"> {
+): Pick<Members, "make" | "forget" | "change" | "setIssueApps" | "setAccounts" | "placed" | "places"> {
 	const { rows, tx } = parts;
 	return {
 		make: (given, ctx) => tx((own) => made(parts, own, given), ctx),
@@ -58,18 +60,15 @@ export function factoryChanges(
 		change: ({ factory, change: { location: _typed, ...rest }, moved }, ctx) =>
 			change(parts, factory, (own, row) => changed(parts, own, row, { ...rest, ...moved }), ctx),
 		setIssueApps: ({ factory, apps }, ctx) =>
-			change(
-				parts,
-				factory,
-				async (own) => {
-					const names = new Set(apps.map((name) => name.toLowerCase()));
-					own.put(rows.issueApps, { factory, apps: [...names].sort((a, b) => a.localeCompare(b)) });
-					// What waited for a yes may go on, and the other way round.
-					await lookAll(parts, own, factory);
-					return null;
-				},
-				ctx,
-			),
+			change(parts, factory, (own) => issueAppsSet(parts, own, factory, apps), ctx),
+		setAccounts: async ({ factory, role, accounts }, ctx) => {
+			const row = await tx((own) => own.get(rows.factories, { factory }), ctx);
+			if (row === undefined) throw refused("factoryGone");
+			const proven = await parts.reach
+				.host()
+				.root((own) => provenAccounts(parts, row, { role, accounts }, own), ctx);
+			return tx((own) => accountsSet(parts, own, factory, { role, accounts: proven }), ctx);
+		},
 		places: (_none, ctx) =>
 			tx(
 				async (own) => (await rows.everyFactory(own)).map(({ factory, workspace }) => ({ factory, workspace })),
@@ -121,6 +120,7 @@ async function forgotten(parts: Parts, tx: Tx, factory: FactoryId): Promise<null
 	for (const { ticket } of await rows.ticketsOf(tx, factory)) tx.delete(rows.tickets, { factory, ticket });
 	await forgetScores(tx, rows.scores, factory);
 	tx.delete(rows.issueApps, { factory });
+	tx.delete(rows.accounts, { factory });
 	tx.delete(rows.factories, { factory });
 	return null;
 }
@@ -135,6 +135,31 @@ export async function changed(parts: Parts, tx: Tx, row: FactoryLine, set: Parti
 	// The merge rule says what may go on.
 	if (set.merge !== undefined) await lookAll(parts, tx, factory);
 	return settingsOf({ ...row, ...set });
+}
+
+export async function issueAppsSet(parts: Parts, tx: Tx, factory: FactoryId, apps: readonly string[]): Promise<null> {
+	tx.put(parts.rows.issueApps, { factory, apps: [...inOrder(apps)] });
+	// What waited for a yes may go on, and the other way round.
+	await lookAll(parts, tx, factory);
+	return null;
+}
+
+/** The names of apps as they are kept. */
+export function inOrder(apps: readonly string[]): readonly string[] {
+	return [...new Set(apps.map((name) => name.toLowerCase()))].sort((a, b) => a.localeCompare(b));
+}
+
+export async function accountsSet(
+	parts: Parts,
+	tx: Tx,
+	factory: FactoryId,
+	{ role, accounts }: { readonly role: Role; readonly accounts: readonly Account[] },
+): Promise<null> {
+	const now = (await parts.rows.accountsOf(tx, factory)) ?? NO_ACCOUNTS;
+	tx.put(parts.rows.accounts, { factory, accounts: { ...now, [role]: [...accounts] } });
+	await checkAll(parts, tx, factory);
+	await lookAll(parts, tx, factory);
+	return null;
 }
 
 /** Has every loop that is on look, without waiting for news of GitHub. */

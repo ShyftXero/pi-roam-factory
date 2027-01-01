@@ -32,6 +32,7 @@ import {
 } from "@earendil-works/pi-roam/v1";
 import { LocationInput, ModelChoice } from "@earendil-works/pi-roam/v1/harness";
 import { LocationOrNull, ModelChoiceOrNull } from "@earendil-works/pi-roam/v1/sessions";
+import { accountMethods, accountState } from "./accounts.ts";
 import { STATES, WORK_KINDS } from "./engine/shapes.ts";
 import { issueAppMethods, issueAppState } from "./issue-apps.ts";
 import { messages } from "./messages.ts";
@@ -342,7 +343,7 @@ export type FactorySummary = Static<typeof FactorySummary.schema>;
 
 /** The factory: its repositories, the loops that work on them, its tickets and its board. A new one has every loop off. */
 export const FactoryKind = factoryPlugin.thing("factory", {
-	version: 20,
+	version: 21,
 	make: { atLeast: editor, for: "people" },
 	input: NewFactory,
 	summary: FactorySummary,
@@ -368,6 +369,7 @@ export const FactoryKind = factoryPlugin.thing("factory", {
 		...stepState,
 		...skillState,
 		...issueAppState,
+		...accountState,
 	},
 	methods: {
 		/** Switches the loops on that the preset names, and every other one off. */
@@ -409,6 +411,7 @@ export const FactoryKind = factoryPlugin.thing("factory", {
 		...stepMethods,
 		...skillMethods,
 		...issueAppMethods,
+		...accountMethods,
 		...pictureMethods,
 	},
 	ticks: {
@@ -429,6 +432,7 @@ export const FactoryKind = factoryPlugin.thing("factory", {
 				"fallbacks",
 				"skillSets",
 				"issueApps",
+				"accounts",
 				"figures",
 				"picture",
 			],
@@ -473,6 +477,7 @@ export const FactoryKind = factoryPlugin.thing("factory", {
 				"removeSkillSet",
 				"takeNewestSkills",
 				"setIssueApps",
+				"setAccounts",
 			],
 			atLeast: editor,
 		},

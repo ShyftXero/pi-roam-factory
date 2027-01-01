@@ -4,6 +4,7 @@
 import { askRest, tellRest } from "./gh.ts";
 import type { RunProgram } from "./run.ts";
 import type { Seen, TickInput } from "./shapes.ts";
+import { as } from "./sign-in-as.ts";
 import type { Pull } from "./things.ts";
 import { Trouble } from "./trouble.ts";
 
@@ -16,7 +17,7 @@ export async function runCancelledAgain(run: RunProgram, given: TickInput, seen:
 	const waiting = new Map<number, Pull>();
 	const log: string[] = [];
 	for (const pull of seen.pulls.filter(mayRunAgain)) {
-		const now = await askedFor(run, seen.repository.name, pull.cancelledRuns);
+		const now = await askedFor(run, seen.repository.name, pull.cancelledRuns, as(run, seen.repository, "general"));
 		if (now === "tried before") continue;
 		const runningChecks = [...pull.runningChecks, ...pull.redChecks];
 		// GitHub's sum still says they failed, and may say so again when they are done.
@@ -44,13 +45,14 @@ async function askedFor(
 	run: RunProgram,
 	repository: string,
 	runs: readonly number[],
+	general: RunProgram,
 ): Promise<"asked" | "running" | "tried before"> {
 	const tries = await unlessRefused(triesOf(run, repository, runs));
 	if (tries === null || [...tries.values()].some((count) => count > 1)) return "tried before";
 	if (tries.size === 0) return "running";
 	let isAsked = false;
 	for (const path of tries.keys())
-		if ((await unlessRefused(tellRest(run, `${path}/rerun-failed-jobs`))) !== null) isAsked = true;
+		if ((await unlessRefused(tellRest(general, `${path}/rerun-failed-jobs`))) !== null) isAsked = true;
 	// While one of them runs, nobody repairs.
 	return isAsked ? "asked" : "tried before";
 }

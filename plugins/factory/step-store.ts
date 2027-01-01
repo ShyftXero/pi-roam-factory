@@ -51,7 +51,7 @@ export const StepRowsWithSkills = evolveTable(FirstStepRows, (t) => t.drop("trie
 export const StepRows = evolveTable(StepRowsWithSkills, (t) => t.drop("skills"));
 
 /** The fallback models, in a table of their own: the steps' table stays as upstream has it. */
-const FallbackRows = factoryPlugin.table("fallback-models", {
+export const FallbackRows = factoryPlugin.table("fallback-models", {
 	version: 1,
 	columns: { factory: FactoryId, models: json(arr(ModelChoice), { version: 1 }) },
 	key: ["factory"],

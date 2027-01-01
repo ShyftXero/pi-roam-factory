@@ -27,6 +27,8 @@ export type Started = {
 	readonly program: string;
 	readonly args: readonly string[];
 	readonly stdin?: string;
+	/** On top of what all programs here get. */
+	readonly env?: Readonly<Record<string, string>>;
 	readonly timeoutMs: number;
 };
 
@@ -98,8 +100,9 @@ export async function startOn(
 ): Promise<(program: Started) => Promise<Ended>> {
 	if (platform !== "posix") throw new Error("This works on Linux and macOS only.");
 	const environment = { ...more, ...(await loginPath(env, context)) };
-	return async ({ program, args, stdin, timeoutMs }) => {
-		if (stdin === undefined) return run(env, [program, ...args], timeoutMs, environment, context);
+	return async ({ program, args, stdin, timeoutMs, env: own = {} }) => {
+		const all = { ...environment, ...own };
+		if (stdin === undefined) return run(env, [program, ...args], timeoutMs, all, context);
 		const made = await env.createTempDir("input-", context);
 		if (!made.ok) return noInput(made.error.message);
 		try {
@@ -108,7 +111,7 @@ export async function startOn(
 			if (!written.ok) return noInput(written.error.message);
 			// A started program has no open input here, so it reads a file: the shell opens it and does nothing else.
 			const command = ["/bin/sh", "-c", 'file=$1; shift; exec "$@" < "$file"', "sh", input, program, ...args];
-			return await run(env, command, timeoutMs, environment, context);
+			return await run(env, command, timeoutMs, all, context);
 		} finally {
 			// Under a context of its own: a run that was called off leaves no private text behind either.
 			const removed = await env.remove(made.value, { recursive: true, force: true }, BACKGROUND_CONTEXT);

@@ -105,6 +105,23 @@ describe("the settings", () => {
 		);
 	});
 
+	it("take the accounts of a role one on each line, and say what is wrong with one", async () => {
+		const review = [{ kind: "app", name: "my-app", app: "12", key: "~/my-app.pem", id: 3 } as const];
+		const { page, sent } = await open(state({ accounts: { dev: [], review, general: [] } }));
+		const list = part("accounts", "");
+		assert.match(list.textContent, /Building.*The machine's sign-in.*Reviewing.*my-app.*Everything else/);
+		await page.user.click(within(list).getByRole("button", { name: /Reviewing/ }));
+		const box = await field("One account on each line");
+		assert.equal((box as HTMLTextAreaElement).value, "my-app 12 ~/my-app.pem");
+		await page.user.clear(box);
+		await page.user.type(box, "my-app 12");
+		await page.screen.findByText(/Write an app's name, number and key path/);
+		await page.user.type(box, " /k/a.pem\n@robin");
+		await press("Save");
+		const accounts = ["my-app 12 /k/a.pem", "robin"];
+		await waitFor(() => assert.deepEqual(sent(), [["setAccounts", { role: "review", accounts }]]));
+	});
+
 	it("show a reader the fallback models, and nothing to change them with", async () => {
 		await open(state({ fallbacks: [SONNET] }), { ticks: VIEWER });
 		const list = part("fallbacks", "");

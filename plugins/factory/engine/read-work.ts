@@ -2,9 +2,11 @@
 // chat can write tickets, which agents with all tools take as a person's order, so it gets no word of anybody who may not
 // write to the repository, not even one that was allowed for a session of its own: only how many were left out.
 
+import type { Accounts } from "../accounts.ts";
 import type { Answer } from "./answer.ts";
 import { askRest, askRestPages } from "./gh.ts";
 import { visibleText } from "./marks.ts";
+import { ownLogins } from "./own-logins.ts";
 import { People } from "./people.ts";
 import type { RunProgram } from "./run.ts";
 
@@ -35,9 +37,10 @@ export async function readOnGitHub(
 	repository: string,
 	number: number,
 	issueApps: readonly string[] = [],
+	accounts?: Accounts,
 ): Promise<OnGitHub> {
 	const at = `repos/${repository}`;
-	const people = new People(run, repository, issueApps);
+	const people = new People(run, repository, issueApps, ownLogins(accounts));
 	const issue = await askRest(run, `${at}/issues/${number}`);
 	const isTrusted = await (issue.has("pull_request") ? people.wroteInRest(issue) : people.wroteIssueInRest(issue));
 	const comments = await askRestPages(run, `${at}/issues/${number}/comments?per_page=100`);

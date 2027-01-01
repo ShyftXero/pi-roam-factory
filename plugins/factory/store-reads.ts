@@ -1,6 +1,7 @@
 // The store's lists as others read them: each a named query over one table, found by its factory.
 
 import { and, eq, inArray, query } from "@earendil-works/pi-roam/v1";
+import { AccountRows } from "./account-tables.ts";
 import type { FactoryId } from "./contract.ts";
 import { INSTRUCTIONS } from "./instructions.generated.ts";
 import { IssueAppRows } from "./issue-app-tables.ts";
@@ -42,6 +43,11 @@ function settingsReads({ self, rows }: Parts) {
 			rows.issueApps,
 			{ map: ({ apps }) => apps },
 			{ of: ({ factory }: One) => query(IssueAppRows).where(ofFactory(factory)) },
+		),
+		accounts: self.queries(
+			rows.accounts,
+			{ map: ({ accounts }) => accounts },
+			{ of: ({ factory }: One) => query(AccountRows).where(ofFactory(factory)) },
 		),
 		loops: self.queries(
 			rows.loops,

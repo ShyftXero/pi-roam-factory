@@ -15,6 +15,7 @@ import type { LoopsHere } from "../loops/contract.ts";
 import { useLoopsAt } from "../loops/contract.web.ts";
 import { ModelRows } from "../shared/model-rows.tsx";
 import type { MayConfigure } from "./access.ts";
+import { AccountsRows } from "./accounts-rows.tsx";
 import { HOW, SCORE } from "./app-links.ts";
 import { Differences } from "./code-differences.tsx";
 import { AsFiles } from "./code-rows.tsx";
@@ -40,6 +41,7 @@ export const SETTINGS_READ = [
 	"fallbacks",
 	"skillSets",
 	"issueApps",
+	"accounts",
 ] as const;
 
 /** While they load. */
@@ -53,7 +55,7 @@ export function FactorySettings({
 }: ThingSettingsProps<typeof FactoryKind, typeof SETTINGS_READ>) {
 	const { t } = useMessages(messages);
 	const links = useLinks();
-	const { settings, loops, repositories, catalog, steps, fallbacks, skillSets, issueApps } = held.data;
+	const { settings, loops, repositories, catalog, steps, fallbacks, skillSets, issueApps, accounts } = held.data;
 	const loaded = useLoopsAt(workspace);
 	const there = loaded ?? NO_LOOPS;
 	const own = { ...there, loops: there.loops.filter(({ loop }) => !isLookBackOfAnother(loop, thing)) };
@@ -69,6 +71,7 @@ export function FactorySettings({
 			<MergeRule may={may} repositories={repositories} rule={settings.merge} />
 			<StepList loops={loops} may={may} steps={steps} tries={settings.tries} workspace={workspace} />
 			<SkillSets may={may} sets={skillSets} />
+			<AccountsRows accounts={accounts} may={may} />
 			<GeneralRows issueApps={issueApps} may={may} settings={settings} workspace={workspace} />
 			{may === undefined || loaded === undefined ? null : (
 				<AsFiles may={may} now={now} own={own} workspace={workspace} />

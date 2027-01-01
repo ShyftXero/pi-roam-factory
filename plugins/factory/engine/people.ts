@@ -1,5 +1,6 @@
 import type { Answer } from "./answer.ts";
 import { askIfThere } from "./gh.ts";
+import { loginIn } from "./login.ts";
 import type { RunProgram } from "./run.ts";
 
 const TIED = ["OWNER", "MEMBER", "COLLABORATOR"];
@@ -9,17 +10,30 @@ export class People {
 	readonly #run: RunProgram;
 	readonly #repository: string;
 	readonly #issueApps: ReadonlySet<string>;
+	readonly #own: ReadonlySet<string>;
 	readonly #known = new Map<string, boolean>();
 
-	/** `issueApps`: the apps whose issues count as those of somebody with write access. Nothing else they write does. */
-	constructor(run: RunProgram, repository: string, issueApps: readonly string[] = []) {
+	/** `issueApps`: the apps whose issues count as those of somebody with write access. Nothing else they write does.
+	 * `own`: the factory's accounts, in lower case. What they say counts as the factory's, but an issue of theirs doesn't. */
+	constructor(
+		run: RunProgram,
+		repository: string,
+		issueApps: readonly string[] = [],
+		own: ReadonlySet<string> = new Set(),
+	) {
+		this.#own = own;
 		this.#run = run;
 		this.#repository = repository;
 		this.#issueApps = new Set(issueApps.map((name) => name.toLowerCase()));
 	}
 
-	/** Did somebody with write access write this? Only those GitHub ties to the repository are asked about. */
+	/** Did somebody with write access write this, or the factory itself? */
 	async wrote(text: Answer): Promise<boolean> {
+		return this.#own.has(loginIn(text.at("author"))?.toLowerCase() ?? "") || this.#aPersonWrote(text);
+	}
+
+	/** Only those GitHub ties to the repository are asked about. */
+	async #aPersonWrote(text: Answer): Promise<boolean> {
 		const account = text.at("author").maybe;
 		const tied = TIED.includes(text.at("authorAssociation").text);
 		if (account === null || account.at("__typename").text !== "User" || !tied) return false;
@@ -29,7 +43,7 @@ export class People {
 
 	/** The same of an issue, which one of the apps people named may have written, too. */
 	async wroteIssue(issue: Answer): Promise<boolean> {
-		return this.#isIssueApp(issue.at("author")) || this.wrote(issue);
+		return this.#isIssueApp(issue.at("author")) || this.#aPersonWrote(issue);
 	}
 
 	/** Was its text left by somebody with write access, or never touched since it was written? One nobody can name has none. */
@@ -42,6 +56,11 @@ export class People {
 
 	/** The same of a text as REST tells it. */
 	async wroteInRest(text: Answer): Promise<boolean> {
+		const login = text.at("user").maybe?.at("login").text.toLowerCase() ?? "";
+		return this.#own.has(login) || this.#aPersonWroteInRest(text);
+	}
+
+	async #aPersonWroteInRest(text: Answer): Promise<boolean> {
 		const account = text.at("user").maybe;
 		const tied = TIED.includes(text.at("author_association").text);
 		return account !== null && account.at("type").text === "User" && tied && this.#asksOnce(account.at("login").text);
@@ -51,7 +70,7 @@ export class People {
 	async wroteIssueInRest(issue: Answer): Promise<boolean> {
 		const user = issue.at("user").maybe;
 		const isApp = user?.at("type").text === "Bot" && this.#names(user.at("login").text.replace(/\[bot\]$/, ""));
-		return isApp || this.wroteInRest(issue);
+		return isApp || this.#aPersonWroteInRest(issue);
 	}
 
 	#isIssueApp(account: Answer): boolean {

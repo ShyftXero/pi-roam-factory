@@ -20,6 +20,7 @@ import { ServerRuntime } from "@earendil-works/pi-roam/v1/server";
 import { MachineConnections } from "@earendil-works/pi-roam/v1/server/environments";
 import { all } from "../shared/all.ts";
 import { Pulse } from "../shared/pulse.ts";
+import { AccountRows } from "./account-tables.ts";
 import { AdviceRows } from "./advice.ts";
 import type { FactoryId } from "./contract.ts";
 import { EngineInUse, type Reach } from "./engine-call.ts";
@@ -112,6 +113,7 @@ function openTables(self: StoreSelf<PiRoamPrincipal>) {
 		takenSteps: self.table(tables.TakenSteps),
 		scores: self.table(Scores),
 		issueApps: self.table(IssueAppRows),
+		accounts: self.table(AccountRows),
 	};
 }
 
@@ -127,9 +129,10 @@ function everyRow({ factories, loops, repositories, loopRuns, items, sessions }:
 }
 
 /** The rows of one factory. */
-function rowsOfOne({ loops, repositories, loopRuns, tickets, questions, issueApps }: Opened) {
+function rowsOfOne({ loops, repositories, loopRuns, tickets, questions, issueApps, accounts }: Opened) {
 	return {
 		issueAppsOf: async (tx: Tx, factory: FactoryId) => (await tx.get(issueApps, { factory }))?.apps ?? [],
+		accountsOf: async (tx: Tx, factory: FactoryId) => (await tx.get(accounts, { factory }))?.accounts,
 		questionsOf: (tx: Tx, factory: FactoryId) =>
 			all(tx.rows(questions, query(tables.Questions).where(ofFactory(factory)))),
 		loopsOf: (tx: Tx, factory: FactoryId) => all(tx.rows(loops, query(tables.Loops).where(ofFactory(factory)))),

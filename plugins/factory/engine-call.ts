@@ -5,6 +5,7 @@ import type { Context } from "@earendil-works/pi-roam/v1";
 import type { ServerRuntime } from "@earendil-works/pi-roam/v1/server";
 import type { MachineHost, MachineKeep } from "@earendil-works/pi-roam/v1/server/environments";
 import { machineFor } from "../shared/programs.ts";
+import type { Accounts } from "./accounts.ts";
 import { rulesTouched, ruleText } from "./engine/advice.ts";
 import { check } from "./engine/check.ts";
 import { glance } from "./engine/glance.ts";
@@ -13,6 +14,7 @@ import { readOnGitHub } from "./engine/read-work.ts";
 import { repositories } from "./engine/repositories.ts";
 import type { RunProgram } from "./engine/run.ts";
 import type { Settings } from "./engine/shapes.ts";
+import { provenAccount } from "./engine/sign-in-as.ts";
 import { fetchSkillSet, linkSkillSets, newestSkillSet } from "./engine/skill-set.ts";
 import { tick } from "./engine/tick.ts";
 import type { Trouble } from "./engine/trouble.ts";
@@ -47,6 +49,8 @@ export type Engine = {
 	readonly ruleText: typeof ruleText;
 	/** When a person is asked. */
 	readonly askedFrom: typeof askedFrom;
+	/** An account somebody named, tried where it is to work. */
+	readonly provenAccount: typeof provenAccount;
 };
 
 /** The shipped engine. */
@@ -64,6 +68,7 @@ export const ENGINE: Engine = {
 	rulesTouched,
 	ruleText,
 	askedFrom,
+	provenAccount,
 };
 
 /** The engine in use: the shipped one, unless another plugin brings one (the tests' plays GitHub, or whole answers). */
@@ -115,6 +120,7 @@ export function engineSettings(
 	row: FactoryLine,
 	{ picturesOnGitHub }: Pick<RepositoryLine, "picturesOnGitHub">,
 	issueApps: readonly string[],
+	accounts: Accounts | undefined,
 ): Settings {
 	const { merge, label, tries, keepDays, privateWords } = row;
 	return {
@@ -124,6 +130,7 @@ export function engineSettings(
 		keepDays,
 		privateWords,
 		issueApps,
+		...(accounts === undefined ? {} : { accounts }),
 		picturesOnGitHub: picturesOnGitHub ?? null,
 	};
 }

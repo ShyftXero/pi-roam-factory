@@ -11,6 +11,7 @@ import {
 	readRepository,
 } from "./github.ts";
 import { asIssue, keyOf } from "./identity.ts";
+import { ownLogins } from "./own-logins.ts";
 import { People } from "./people.ts";
 import { repairOfMain } from "./red-main.ts";
 import type { RunProgram } from "./run.ts";
@@ -21,13 +22,13 @@ import { Trouble } from "./trouble.ts";
 type Endings = Seen["endings"];
 
 export async function look(run: RunProgram, given: TickInput): Promise<Seen> {
-	const repository = await readRepository(run, given.repository);
+	const repository = await readRepository(run, given.repository, given.settings.accounts);
 	const { name, viewer } = repository;
 	if (!repository.mayWrite)
 		throw new Trouble(`@${viewer} may only read ${name}. The factory needs an account that may write there.`);
 
 	const { label, issueApps } = given.settings;
-	const people = new People(run, name, issueApps);
+	const people = new People(run, name, issueApps, ownLogins(repository.accounts));
 	const pulls = await readOpenPulls(run, repository, label, people);
 	const issues = await readLabelledIssues(run, repository, label, people);
 	const isCode = given.loop === "code";

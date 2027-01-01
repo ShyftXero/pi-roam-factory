@@ -14,6 +14,7 @@ import { REPLY } from "./questions.ts";
 import { type Reply, repliesIn } from "./reports.ts";
 import type { RunProgram } from "./run.ts";
 import type { Item, Run, Seen, TickInput } from "./shapes.ts";
+import { as } from "./sign-in-as.ts";
 import type { Comment, Pull } from "./things.ts";
 import { Trouble } from "./trouble.ts";
 
@@ -28,8 +29,9 @@ export type Posted = {
 
 /** Each once, also when it is called again. */
 export async function postWhatSessionsSay(run: RunProgram, given: TickInput, seen: Seen): Promise<Posted> {
-	const { count, refused } = await postReplies(run, given, seen);
-	const texts = await postDescriptions(run, given, seen);
+	const own = as(run, seen.repository, "dev");
+	const { count, refused } = await postReplies(own, given, seen);
+	const texts = await postDescriptions(own, given, seen);
 	return { ...texts, count: count + texts.count, refused: new Map([...texts.refused, ...refused]) };
 }
 

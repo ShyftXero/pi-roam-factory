@@ -45,6 +45,15 @@ export class PlayedAnswers implements Engine {
 
 	/** Whether a check finds the repository to be public. */
 	isPublic = false;
+	/** Why no account works; none: each does. */
+	accountFails: string | undefined;
+	readonly provenAccount: Engine["provenAccount"] = async (_run, line) => {
+		if (this.accountFails !== undefined) throw new Trouble(this.accountFails);
+		const [name = "", app, key] = line.split(" ");
+		return app === undefined || key === undefined
+			? { kind: "user", name, id: 7 }
+			: { kind: "app", name, app, key, id: 7 };
+	};
 	listed: RepositoriesOutput = { repositories: [] };
 	readonly #allowed = new Set<string>();
 	#says: readonly Say[] = [];

@@ -8,6 +8,7 @@ import { showsOnGitHub } from "./pictures.ts";
 import type { RunProgram } from "./run.ts";
 import { LOOK_TWICE, reachingNothing } from "./sensitive.ts";
 import type { CheckInput, CheckOutput, Warn } from "./shapes.ts";
+import { accountsOut, as } from "./sign-in-as.ts";
 import type { Repository } from "./things.ts";
 import { Trouble } from "./trouble.ts";
 import { Clone } from "./worktree.ts";
@@ -16,7 +17,7 @@ export async function check(
 	run: RunProgram,
 	{ repository: name, folder, settings, pi }: CheckInput,
 ): Promise<CheckOutput> {
-	const repository = await readRepository(run, name);
+	const repository = await readRepository(run, name, settings.accounts);
 	const warnings: Warn[] = [];
 	const oldGit = await whyGitIsTooOld(run);
 	if (oldGit !== null) warnings.push({ text: oldGit, url: "https://git-scm.com/downloads" });
@@ -29,6 +30,7 @@ export async function check(
 			text: `@${repository.viewer} may only read ${repository.name}, so the factory can't push or merge there.`,
 			url: repository.url,
 		});
+	for (const text of await accountsOut(run, repository)) warnings.push({ text, url: null });
 	const noLabel = await whyNoLabel(run, repository, settings.label);
 	if (noLabel !== null)
 		warnings.push({
@@ -75,7 +77,7 @@ async function whyNoLabel(run: RunProgram, repository: Repository, label: string
 	if (await knowsLabel(run, repository, label)) return null;
 	if (!repository.mayWrite) return `@${repository.viewer} may only read there.`;
 	try {
-		await makeLabel(run, repository, label);
+		await makeLabel(as(run, repository, "general"), repository, label);
 		return null;
 	} catch (error) {
 		if (!(error instanceof Trouble) || error.retry) throw error;

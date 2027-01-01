@@ -1,5 +1,6 @@
 // What the plugin gives the engine for one tick, and what it gets back. Times are ISO texts.
 
+import type { Accounts } from "../accounts.ts";
 import type { PiUser } from "./agents-user.ts";
 import type { HandedIn, Reply } from "./reports.ts";
 import type { Ending, Issue, Pull, Repository } from "./things.ts";
@@ -206,6 +207,8 @@ export type Settings = {
 	readonly privateWords: readonly string[];
 	/** The GitHub Apps whose issues count as those of somebody with write access. */
 	readonly issueApps: readonly string[];
+	/** In whose names it writes on GitHub, by role. */
+	readonly accounts?: Accounts;
 };
 
 export type Ticket = {

@@ -1,8 +1,10 @@
 // One pull request out of GitHub's answer to the question `PULLS`.
 
 import type { Answer } from "./answer.ts";
+import { loginIn } from "./login.ts";
 import { FINDINGS_IN_TEXT, isAnswer, isFinding, isReview } from "./marks.ts";
 import { overtakenIn } from "./overtaken.ts";
+import { isOurs } from "./own-logins.ts";
 import type { People } from "./people.ts";
 import {
 	BRANCH_PREFIX,
@@ -72,8 +74,8 @@ export async function pullIn(
 		needsApproval: node.at("reviewDecision").maybe?.text === "REVIEW_REQUIRED",
 		changesRequested: opinions.some(wantsChanges),
 		closes: closedIssues(node.at("closingIssuesReferences", "nodes"), repository.name),
-		threads: threads ? await threadsIn(threads.at("nodes"), repository.viewer, people) : [],
-		remarks: remarksOn(head, node.at("own", "nodes").list, opinions, answers),
+		threads: threads ? await threadsIn(threads.at("nodes"), repository, people) : [],
+		remarks: remarksOn(head, ownReviews(node.at("reviews", "nodes").list, repository), opinions, answers),
 		answers: await commentsIn(answers, people),
 		editedAt: node.at("lastEditedAt").maybe?.text ?? null,
 		openedAt: node.at("createdAt").text,
@@ -92,7 +94,7 @@ async function whoseItIs(node: Answer, repository: Repository, label: string, pe
 	const isUpdate = isOwnBranch && branch.startsWith("dependabot/") && isGitHubsUpdateBot(node.at("author"));
 	const trusted = isUpdate || ((await people.wrote(node)) && headIsTheAuthors);
 	const handedOver = hasLabel(node.at("labels", "nodes"), label);
-	const openedByFactory = isOwnBranch && author === repository.viewer && branch.startsWith(BRANCH_PREFIX);
+	const openedByFactory = isOwnBranch && isOurs(repository, author) && branch.startsWith(BRANCH_PREFIX);
 	const isForUs = openedByFactory || handedOver || isUpdate;
 	return {
 		author: author ?? "ghost",
@@ -107,11 +109,7 @@ async function whoseItIs(node: Answer, repository: Repository, label: string, pe
 
 /** Only an app of GitHub can have this name with this type. */
 function isGitHubsUpdateBot(author: Answer): boolean {
-	return author.maybe?.at("__typename").text === "Bot" && loginIn(author) === "dependabot";
-}
-
-export function loginIn(author: Answer): string | null {
-	return author.maybe?.at("login").text ?? null;
+	return author.maybe?.at("__typename").text === "Bot" && loginIn(author) === "dependabot[bot]";
 }
 
 export function hasLabel(labels: Answer, label: string): boolean {
@@ -131,7 +129,7 @@ async function answersIn(comments: Answer, people: People): Promise<readonly Ans
 	return answers;
 }
 
-async function threadsIn(threads: Answer, viewer: string, people: People): Promise<readonly Thread[]> {
+async function threadsIn(threads: Answer, repository: Repository, people: People): Promise<readonly Thread[]> {
 	const read: Thread[] = [];
 	for (const thread of threads.list) {
 		const comments = await commentsIn(thread.at("comments", "nodes").list, people);
@@ -141,7 +139,7 @@ async function threadsIn(threads: Answer, viewer: string, people: People): Promi
 			path: thread.at("path").text,
 			line: thread.at("line").maybe?.number ?? null,
 			resolved: thread.at("isResolved").flag,
-			byFactory: first?.author === viewer && isFinding(first.text),
+			byFactory: first !== undefined && isOurs(repository, first.author) && isFinding(first.text),
 			comments,
 		});
 	}
@@ -179,6 +177,10 @@ function remarksOn(
 		at: review.at("submittedAt").text,
 		answered: answers.some((answer) => answer.at("createdAt").text > review.at("submittedAt").text),
 	}));
+}
+
+function ownReviews(reviews: readonly Answer[], repository: Repository): readonly Answer[] {
+	return reviews.filter((review) => isOurs(repository, loginIn(review.at("author"))));
 }
 
 function wantsChanges(opinion: Answer): boolean {

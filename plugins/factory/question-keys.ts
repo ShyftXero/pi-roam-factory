@@ -34,3 +34,6 @@ export function putAt(question: string): number {
 export function shownFrom({ key, question }: { readonly key: string; readonly question: string }): number {
 	return putAt(question) + (key === LOOP_OFF ? DAY : 0);
 }
+
+/** Behind the question of each card of a chat's request. What is compared leaves it out: a card from before counts. */
+export const STAYS = " If you do nothing, everything stays as it is.";

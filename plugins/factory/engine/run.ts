@@ -24,6 +24,8 @@ export type Program = {
 		| "tail";
 	readonly args: readonly string[];
 	readonly stdin?: string;
+	/** On top of its environment. */
+	readonly env?: Readonly<Record<string, string>>;
 	readonly timeoutMs: number;
 };
 
