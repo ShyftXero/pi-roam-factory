@@ -34,7 +34,7 @@ export async function readOnGitHub(run: RunProgram, repository: string, number: 
 	const at = `repos/${repository}`;
 	const people = new People(run, repository);
 	const issue = await askRest(run, `${at}/issues/${number}`);
-	const isTrusted = await people.wroteInRest(issue);
+	const isTrusted = await (issue.has("pull_request") ? people.wroteInRest(issue) : people.wroteIssueInRest(issue));
 	const comments = await askRestPages(run, `${at}/issues/${number}/comments?per_page=100`);
 	const ours = await trusted(people, comments);
 	const about = {
