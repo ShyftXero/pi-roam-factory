@@ -2,7 +2,7 @@
 
 import type { Settings } from "./contract.ts";
 
-/** A factory from before there was such a list holds none (`tables.ts`). */
+/** A factory that saved no list of its own has these, too (`tables.ts`). */
 const HELD_LABELS: string[] = ["status:blocked"];
 
 /**

@@ -24,7 +24,15 @@ export function restIssue({ open, labels }: PlayedIssue): unknown {
 	return { state: open ? "open" : "closed", labels: labels.map((name) => ({ name })) };
 }
 
-export function restPull({ number, author, ended, endedAt, headRefOid, isCrossRepository }: PlayedPull): unknown {
+export function restPull({
+	number,
+	author,
+	ended,
+	endedAt,
+	headRefOid,
+	baseRefName,
+	isCrossRepository,
+}: PlayedPull): unknown {
 	return {
 		state: ended === null ? "open" : "closed",
 		merged: ended === "merged",
@@ -32,6 +40,19 @@ export function restPull({ number, author, ended, endedAt, headRefOid, isCrossRe
 		closed_at: ended === null ? null : endedAt,
 		number,
 		user: author && { login: author.login },
+		base: { ref: baseRefName },
 		head: { sha: headRefOid, repo: { full_name: isCrossRepository ? "somebody/shop" : "acme/shop" } },
 	};
+}
+
+/** One page of a list in GraphQL. */
+export function pageOf(
+	name: string,
+	entries: readonly unknown[],
+	{ after = "0", size }: { readonly after: string | undefined; readonly size: number },
+): object {
+	const start = Number(after);
+	const end = start + size;
+	const pageInfo = { hasNextPage: end < entries.length, endCursor: String(end) };
+	return { data: { repository: { [name]: { pageInfo, nodes: entries.slice(start, end) } } } };
 }

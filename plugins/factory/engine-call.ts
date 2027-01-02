@@ -23,6 +23,7 @@ import type { EngineFailure } from "./engine-kept.ts";
 import { factoryPlugin } from "./plugin.ts";
 import { programsOn } from "./programs.ts";
 import { roomOf } from "./room.ts";
+import { SHIPPED } from "./shipped.ts";
 import type { FactoryLine, RepositoryLine } from "./tables.ts";
 import { NO_PLACE } from "./texts.ts";
 
@@ -122,7 +123,7 @@ export function engineSettings(
 	issueApps: readonly string[],
 	accounts: Accounts | undefined,
 ): Settings {
-	const { merge, label, heldLabels = [], epicsWait, tries, keepDays, privateWords } = row;
+	const { merge, label, heldLabels = SHIPPED.heldLabels, epicsWait, tries, keepDays, privateWords } = row;
 	return {
 		merge,
 		label,

@@ -268,7 +268,8 @@ it("opens what version 1 stored", async () => {
 		const rows = await onStore(path, now, async (host) => (await host.get(Store, {}, context)).read({}, context));
 		assert.equal(THING, factoryV1.factory);
 		assert.deepEqual(rows, [
-			factoryLine(),
+			// Its epics waited before there was a switch.
+			factoryLine({ epicsWait: true }),
 			// What GitHub said before counts as a stranger's until it is looked at again.
 			itemLine(issue({ isByOutsider: true })),
 			sessionLine(),
@@ -342,8 +343,9 @@ for (const [what, table, saved] of [
 	["version 7 stored", FactoriesWithLookBack, {}],
 	["version 8 stored without a list", FactoriesWithHeldLabels, {}],
 	["version 8 stored with a list, which stays", FactoriesWithHeldLabels, { heldLabels: ["later"] }],
+	["version 8 stored with an empty list, which stays", FactoriesWithHeldLabels, { heldLabels: [] }],
 ] as const)
-	it(`holds nothing back by itself in a factory that ${what}`, async () => {
+	it(`goes on holding back what it held in a factory that ${what}`, async () => {
 		const { epicsWait: _wait, ...before } = factoryLine(stored(saved));
 		const folder = mkdtempSync(join(tmpdir(), "factory-store-"));
 		try {
@@ -354,7 +356,7 @@ for (const [what, table, saved] of [
 			const read = await onStore(path, factoriesAs(Factories, before), async (host) =>
 				(await host.get(Store, {}, context)).read({}, context),
 			);
-			const held = { heldLabels: [], epicsWait: false, ...saved };
+			const held = { heldLabels: ["status:blocked"], epicsWait: true, ...saved };
 			assert.deepEqual(read, [held, held], "on the page, and for the engine");
 		} finally {
 			rmSync(folder, { recursive: true, force: true });

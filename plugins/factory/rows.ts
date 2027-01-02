@@ -21,6 +21,7 @@ import type { MachineWarning } from "./engine/shapes.ts";
 import type { EngineFailure } from "./engine-kept.ts";
 import { type ItemLine, SINCE_THE_FIRST, WAS_CHECKED } from "./item-tables.ts";
 import { refused } from "./refused.ts";
+import { SHIPPED } from "./shipped.ts";
 import type { TakenStep } from "./step-history.ts";
 import type { FactoryLine, RepositoryLine, TakenStepLine } from "./tables.ts";
 import { waitsForModel } from "./texts.ts";
@@ -28,7 +29,7 @@ import { NO_REQUEST, ticketKey } from "./ticks.ts";
 
 /** A factory's settings. */
 export function settingsOf(row: FactoryLine): Settings {
-	const { location, model, tries, merge, label, heldLabels = [], epicsWait } = row;
+	const { location, model, tries, merge, label, heldLabels = SHIPPED.heldLabels, epicsWait } = row;
 	const { keepDays, privateWords, chatsHandOver } = row;
 	return { location, model, tries, merge, label, heldLabels, epicsWait, keepDays, privateWords, chatsHandOver };
 }

@@ -164,7 +164,7 @@ export function told(scene: Scene, request: Parameters<typeof shop>[0], place: P
 			skillSets: [],
 			issueApps: [],
 			limits: { agents: 0, work: 0 },
-			accounts: { dev: [], review: [], general: [] },
+			accounts: { dev: [], review: [], approve: [], general: [] },
 		} satisfies EveryValue,
 		history: HISTORY,
 	};

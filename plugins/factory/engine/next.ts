@@ -9,7 +9,10 @@ const CHECKS_START_MS = 5000;
 /** And until it is asked again where it wasn't ready. */
 const NOT_YET_MS = 60_000;
 
-const NOT_YET: Event = "GitHub isn't ready for it yet";
+const NOT_YET: readonly string[] = [
+	"GitHub isn't ready for it yet",
+	"GitHub still holds it back",
+] satisfies readonly Event[];
 
 export type GoesOn = {
 	/** The loops that look again by themselves. */
@@ -27,7 +30,7 @@ export function goesOn(loop: Loop, { items, steps }: Pick<TickOutput, "items" | 
 	// A pull request that was just opened is no line of work yet.
 	const isOpened = steps.some(({ to }) => to === "proposed");
 	if (isOpened) loops.add("review");
-	if (steps.some(({ when }) => when === NOT_YET)) {
+	if (steps.some(({ when }) => NOT_YET.includes(when))) {
 		loops.add(loop);
 		return { loops, inMs: NOT_YET_MS };
 	}

@@ -13,7 +13,7 @@ for real](safety.md#what-nobody-has-tried-yet).
 - Turns a ticket into a pull request of its own in each repository chosen
 - Begins an issue that GitHub shows as “Blocked by” open ones only once all of them are closed, and says on the Board
   which it waits for
-- Where you want it, begins no issue that carries a label you named, or that has open sub-issues, until that is over, and
+- Unless you turn it off, begins no issue that carries a label you named, or that has open sub-issues, until that is over, and
   says on the Board what it waits for
 - Looks first how others solved it, before it builds the first of its kind in a repository or changes how a whole part
   works. Where it looked, its pull request says what it took and what it didn't
@@ -143,6 +143,8 @@ for real](safety.md#what-nobody-has-tried-yet).
   it was open, in a private repository
 - Merges nothing more while the default branch is red, and has an agent repair it, without a question
 - Says so when GitHub demands somebody else's approval, and leaves the merge to them
+- Gives that approval itself, right before the merge, where you chose accounts for approving, and takes it back when a
+  later review, a newer commit or another target says otherwise
 - Merges no pull request of its own that changes nothing any more: a card asks whether to close it
 - Removes worktree and branch after the merge, and keeps for some days what holds unsaved work
 

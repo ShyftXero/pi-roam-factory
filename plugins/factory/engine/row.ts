@@ -17,6 +17,7 @@ export type Event =
 	| "GitHub or git refused"
 	| "a text must not go onto GitHub"
 	| "GitHub isn't ready for it yet"
+	| "GitHub still holds it back"
 	| "its commit is made"
 	| "somebody pushed meanwhile"
 	| "only a person may send it"

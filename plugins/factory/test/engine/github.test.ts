@@ -340,7 +340,11 @@ describe("how it ended", () => {
 		const pull = github.addPull();
 		for (const ended of [null, "merged", "closed"] as const) {
 			pull.ended = ended;
-			assert.deepEqual(await readPullNow(github.run, "acme/shop", 12), { ending: ended, head: HEAD_1 });
+			assert.deepEqual(await readPullNow(github.run, "acme/shop", 12), {
+				ending: ended,
+				head: HEAD_1,
+				base: "main",
+			});
 		}
 	});
 
@@ -348,7 +352,7 @@ describe("how it ended", () => {
 		for (const stderr of ["gh: This issue was deleted (HTTP 410)", "gh: Not Found (HTTP 404)"]) {
 			github.refusals = { "issues/7": { stderr }, "pulls/12": { stderr } };
 			assert.equal(await readIssueEnding(github.run, "acme/shop", 7, "factory"), "closed");
-			assert.deepEqual(await readPullNow(github.run, "acme/shop", 12), { ending: "closed", head: null });
+			assert.deepEqual(await readPullNow(github.run, "acme/shop", 12), { ending: "closed", head: null, base: null });
 		}
 		github.refusals = { "issues/7": { stderr: "gh: Bad Gateway (HTTP 502)" } };
 		await assert.rejects(readIssueEnding(github.run, "acme/shop", 7, "factory"), { retry: true });

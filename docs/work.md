@@ -17,8 +17,8 @@ Two more things can hold an issue back, each with [a setting of its own](setting
   Factory builds none without it, and the epic waits until somebody closes that one. It reads up to 100 sub-issues, the
   most GitHub allows.
 
-The Board says what the issue waits for, and it begins by itself after that. In a factory from before these settings were
-there, both are off until you turn them on.
+The Board says what the issue waits for, and it begins by itself after that. Both are on until you turn them
+off, also in a factory from before these settings were there.
 
 A pull request from a branch of the repository gets repaired and merged like the factory's own when you give it the same
 label. Updates by Dependabot are reviewed and merged without one. A card asks you before an agent tries one, since that

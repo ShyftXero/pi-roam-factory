@@ -6,11 +6,13 @@ import { closeSync, existsSync, mkdtempSync, openSync, readFileSync, rmSync, wri
 import { tmpdir } from "node:os";
 import { dirname, join, relative } from "node:path";
 import { NOT_STARTED, type Program, QUIET, type Ran, TOOK_TOO_LONG } from "../../engine/run.ts";
-import { REFUSED, type RestReview, refused, stateOfReview } from "./played-approval.ts";
+import * as approval from "./played-approval.ts";
+import { REFUSED, refused } from "./played-approval.ts";
 import { commitWith, type PlayedCommit } from "./played-checks.ts";
+import { FILES, type PlayedFile, withChanges } from "./played-files.ts";
 import { git } from "./played-git.ts";
 import { glanceAnswer } from "./played-glance.ts";
-import { listedIssue, type PlayedBlocker, restIssue, restPull, withRefusals } from "./played-issues.ts";
+import { listedIssue, type PlayedBlocker, pageOf, restIssue, restPull, withRefusals } from "./played-issues.ts";
 import { asGhGivesIt } from "./played-log.ts";
 import { answerIn, commentOn, dated, type Edited } from "./played-threads.ts";
 
@@ -49,15 +51,6 @@ export type PlayedThread = {
 	comments: Nodes<Written>;
 };
 
-type PlayedFile = {
-	filename: string;
-	status: string;
-	previous_filename?: string;
-	patch?: string;
-	/** Left out: one line for each of the patch. */
-	changes?: number;
-};
-
 export type PlayedPull = Written & {
 	number: number;
 	title: string;
@@ -80,6 +73,10 @@ export type PlayedPull = Written & {
 	latestOpinionatedReviews: Nodes<PlayedReview>;
 	comments: { nodes: (Written & { createdAt: string })[] };
 	reviewThreads: Nodes<PlayedThread>;
+	/** What happened to it since it was opened, as its timeline names it. */
+	events: approval.PlayedEvent[];
+	/** Not a field of GitHub's: what holds the merge once it is approved. */
+	onceApproved: string;
 	/** Not a field of GitHub's: how and when it ended. */
 	ended: "merged" | "closed" | null;
 	endedAt: string;
@@ -113,7 +110,8 @@ export class PlayedGitHub {
 
 	viewer = OWNER;
 	/** What was set on commits, the oldest first. */
-	readonly statuses: { readonly head: string; readonly context: string; readonly state: string }[] = [];
+	readonly statuses: approval.PlayedStatus[] = [];
+	readonly #moments = new approval.Moments();
 	pageSize = 50;
 	/** What GitHub's clock says when a pull request is opened. */
 	clockSays = "2026-12-22T09:00:00Z";
@@ -145,7 +143,7 @@ export class PlayedGitHub {
 	};
 	readonly issues = new Map<number, PlayedIssue>();
 	readonly pulls = new Map<number, PlayedPull>();
-	readonly reviews = new Map<number, RestReview[]>();
+	readonly reviews = new Map<number, approval.RestReview[]>();
 	readonly files = new Map<number, PlayedFile[]>();
 	hasGitleaks = true;
 	/** What git says of its version; left out: what the real one says. */
@@ -231,6 +229,8 @@ export class PlayedGitHub {
 			latestOpinionatedReviews: nodes(),
 			comments: { nodes: [] },
 			reviewThreads: nodes(),
+			events: [],
+			onceApproved: "CLEAN",
 			ended: null,
 			endedAt: "2026-12-22T23:00:00Z",
 			...values,
@@ -318,6 +318,8 @@ export class PlayedGitHub {
 		) as Record<string, string>;
 		const question = given.query ?? "";
 
+		const approved = approval.answerTo(question, [...this.pulls.values()], given);
+		if (approved !== undefined) return approved;
 		if (question.includes("query Glance")) return glanceAnswer(this, given);
 		if (question.includes("resolveReviewThread")) return this.#resolve(given.thread);
 		if (question.includes("addPullRequestReviewThreadReply")) return this.#reply(given.thread, given.body ?? "");
@@ -325,6 +327,7 @@ export class PlayedGitHub {
 			const pull = [...this.pulls.values()].find(({ number }) => given.pull === `pull-${number}`);
 			return { data: { node: { reviewThreads: pull && dated(pull.reviewThreads) } } };
 		}
+		const size = this.pageSize;
 		if (question.includes("viewer {")) {
 			const viewer = { login: this.viewer, name: "Dana", databaseId: 42 };
 			return { data: { viewer, repository: this.repository } };
@@ -332,18 +335,20 @@ export class PlayedGitHub {
 		if (question.includes("issues(states: OPEN")) {
 			const wanted = (issue: PlayedIssue) => issue.open && issue.labels.includes(given.label ?? "");
 			const issues = [...this.issues.values()].filter(wanted).map(listedIssue);
-			return withRefusals(this.#page("issues", issues, given.after), issues);
+			return withRefusals(pageOf("issues", issues, { after: given.after, size }), issues);
 		}
 		const pulls = [...this.pulls.values()].filter((pull) => pull.ended === null);
-		return this.#page(
+		return pageOf(
 			"pullRequests",
-			pulls.map(({ ended, endedAt, reviewThreads: { pageInfo, nodes: threads }, own, ...fields }) => ({
-				...fields,
-				reviews: own,
-				id: `pull-${fields.number}`,
-				reviewThreads: { pageInfo, nodes: threads.map(({ isResolved }) => ({ isResolved })) },
-			})),
-			given.after,
+			pulls.map(
+				({ ended, endedAt, onceApproved, events, reviewThreads: { pageInfo, nodes: threads }, ...fields }) => ({
+					...approval.withIds(fields),
+					timelineItems: { nodes: events },
+					id: `pull-${fields.number}`,
+					reviewThreads: { pageInfo, nodes: threads.map(({ isResolved }) => ({ isResolved })) },
+				}),
+			),
+			{ after: given.after, size },
 		);
 	}
 
@@ -357,13 +362,6 @@ export class PlayedGitHub {
 		for (const pull of this.pulls.values())
 			for (const thread of pull.reviewThreads.nodes) if (thread.id === id) thread.isResolved = true;
 		return { data: { resolveReviewThread: { thread: { isResolved: true } } } };
-	}
-
-	#page(name: string, entries: readonly unknown[], after = "0"): object {
-		const start = Number(after);
-		const end = start + this.pageSize;
-		const pageInfo = { hasNextPage: end < entries.length, endCursor: String(end) };
-		return { data: { repository: { [name]: { pageInfo, nodes: entries.slice(start, end) } } } };
 	}
 
 	#rest(args: readonly string[], stdin: string): unknown {
@@ -385,7 +383,16 @@ export class PlayedGitHub {
 			[/^contents\/(.+)$/, (path) => the(new Map(), path)],
 			[/^compare\//, () => ({ behind_by: 0 })],
 			[/^commits\/(\w+)\/statuses\?/, (head) => [this.statuses.filter((each) => each.head === head).reverse()]],
-			[/^statuses\/(\w+)$/, (head) => this.statuses.push({ head, ...JSON.parse(stdin) })],
+			[
+				/^statuses\/(\w+)$/,
+				(head) =>
+					this.statuses.push({
+						head,
+						creator: { login: this.viewer },
+						created_at: this.#moments.after(this.clockSays),
+						...JSON.parse(stdin),
+					}),
+			],
 			[/^pulls\/(\d+)\/merge$/, (number) => this.#merge(the(this.pulls, number), JSON.parse(stdin))],
 		];
 		if (short in this.rest) return this.rest[short];
@@ -443,12 +450,13 @@ export class PlayedGitHub {
 	}
 
 	#review(pull: PlayedPull, sent: SentReview): unknown {
-		const state = stateOfReview(pull, this.viewer, sent.event);
+		const state = approval.stateOfReview(pull, this.viewer, sent.event);
 		const known = this.reviews.get(pull.number) ?? [];
-		this.reviews.set(pull.number, [...known, { user: { login: this.viewer }, ...sent, state }]);
-		const minute = String(pull.own.nodes.length).padStart(2, "0");
+		const submittedAt = this.#moments.after(this.clockSays);
+		const posted = { user: { login: this.viewer }, ...sent, state, submitted_at: submittedAt };
+		this.reviews.set(pull.number, [...known, posted]);
 		const review = said(this.viewer, state, { head: sent.commit_id, body: sent.body });
-		pull.own.nodes.push({ ...review, submittedAt: `2026-12-22T11:${minute}:00Z` });
+		pull.own.nodes.push({ ...review, submittedAt });
 		for (const { path, line, body } of sent.comments ?? []) {
 			const id = `thread-${pull.reviewThreads.nodes.length + 1}`;
 			const comments = nodes(by(this.viewer, body));
@@ -461,6 +469,8 @@ export class PlayedGitHub {
 		pull.headRefOid = this.pushBeforeMerge ?? pull.headRefOid;
 		if (sha !== pull.headRefOid)
 			throw refused("gh: Head branch was modified. Review and try the merge again. (HTTP 409)");
+		const why = approval.whyNotMerged(pull);
+		if (why !== null) throw refused(why);
 		pull.ended = "merged";
 		return { merged: true };
 	}
@@ -472,19 +482,6 @@ type SentReview = {
 	readonly body: string;
 	readonly comments?: readonly { readonly path: string; readonly line: number; readonly body: string }[];
 };
-
-function withChanges(file: PlayedFile): PlayedFile {
-	return { changes: file.patch?.split("\n").length ?? 0, ...file };
-}
-
-const FILES: readonly PlayedFile[] = [
-	{ filename: "logo.png", status: "added" },
-	{
-		filename: "src/cart.py",
-		status: "modified",
-		patch: "@@ -1,2 +1,3 @@ def total():\n a\n+b\n c\n@@ -9 +10,4 @@\n+d",
-	},
-];
 
 function the<T>(things: ReadonlyMap<number, T>, number: string): T {
 	const thing = things.get(Number(number));

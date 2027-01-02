@@ -39,7 +39,6 @@ const PLAIN_NOTES: Partial<Record<State, string>> = {
 	building: "An agent builds it.",
 	reviewing: "An agent reviews it.",
 	fixing: "An agent repairs it.",
-	merging: "It is being merged.",
 	merged: "Merged.",
 	declined: "A person said no.",
 };
@@ -49,6 +48,7 @@ export function nameOf({ number, title }: Case["item"]): string {
 	return number === null ? `“${title}”` : `#${number}`;
 }
 
+const ON_HOLD = "On hold, until somebody lets it go on.";
 const WAITS_FOR_A_LOOP: readonly State[] = ["found", "built", "findings", "ready"];
 
 function whatIsLookedAtTwice({ sensitive }: Item): string {
@@ -59,7 +59,7 @@ function whatIsLookedAtTwice({ sensitive }: Item): string {
 
 /** Why it waits for no loop, whatever else is to be done: on hold, or a draft. `null`: neither. */
 function whatStopsIt({ isOnHold, thing, waitingBehind: count }: Case): string | null {
-	if (isOnHold) return "On hold, until somebody lets it go on.";
+	if (isOnHold) return ON_HOLD;
 	if (thing === null || !isPull(thing) || !thing.draft) return null;
 	if (count === 0) return "A draft, so nothing goes on with it until it is marked ready for review on GitHub.";
 	const [waiting, goes] = count === 1 ? ["piece waits", "it goes"] : ["pieces wait", "they go"];
@@ -88,6 +88,8 @@ export function noteOf(about: Case): string {
 			return whatPassedWaitsFor(about);
 		case "asked-to-merge":
 			return `Reviewed and ready: may it be merged?${strangersComments(pullOf(about))}`;
+		case "merging":
+			return whatHoldsBackAMerge(about);
 		case "findings":
 			return whatFindingsWaitFor(about);
 		case "closed": {
@@ -106,6 +108,16 @@ function whatPassedWaitsFor(about: Case): string {
 	return goesBefore === null
 		? `It passed its review here. ${waitsFor("ship", about)}`
 		: `It passed its review here. One pull request is open at a time: ${nameOf(goesBefore)} goes before it.`;
+}
+
+function whatHoldsBackAMerge(about: Case): string {
+	const isLetIn = about.item.since !== about.now;
+	if (isLetIn && about.isOnHold) return ON_HOLD;
+	const hindrances = isLetIn ? hindrancesOf(about) : [];
+	if (hindrances.length > 0) return `It may be merged. Not merged yet: ${hindrances.join(", ")}.`;
+	return isLetIn && !about.loopsOn.includes("ship")
+		? `It may be merged. ${waitsFor("ship", about)}`
+		: "It is being merged.";
 }
 
 const MOST_NAMES = 3;
