@@ -12,7 +12,7 @@ import { commitWith, type PlayedCommit } from "./played-checks.ts";
 import { FILES, type PlayedFile, withChanges } from "./played-files.ts";
 import { git } from "./played-git.ts";
 import { glanceAnswer } from "./played-glance.ts";
-import { type PlayedBlocker, pageOf, restIssue, restPull, withRefusals } from "./played-issues.ts";
+import { listedIssue, type PlayedBlocker, pageOf, restIssue, restPull, withRefusals } from "./played-issues.ts";
 import { asGhGivesIt } from "./played-log.ts";
 import { answerIn, commentOn, dated, type Edited } from "./played-threads.ts";
 
@@ -38,7 +38,6 @@ export type PlayedIssue = Written &
 		timelineItems: { nodes: { createdAt: string }[] };
 		/** `null`: one that the sign-in can't read. */
 		blockedBy: { nodes: (PlayedBlocker | null)[] };
-		/** The open sub-issues of an epic. */
 		subIssues: { nodes: (PlayedBlocker | null)[] };
 	};
 
@@ -335,9 +334,7 @@ export class PlayedGitHub {
 		}
 		if (question.includes("issues(states: OPEN")) {
 			const wanted = (issue: PlayedIssue) => issue.open && issue.labels.includes(given.label ?? "");
-			const issues = [...this.issues.values()]
-				.filter(wanted)
-				.map(({ open, labels, ...fields }) => ({ ...fields, labels: nodes(...labels.map((name) => ({ name }))) }));
+			const issues = [...this.issues.values()].filter(wanted).map(listedIssue);
 			return withRefusals(pageOf("issues", issues, { after: given.after, size }), issues);
 		}
 		const pulls = [...this.pulls.values()].filter((pull) => pull.ended === null);

@@ -32,6 +32,7 @@ ask() {
 	code=$(printf '%s\\n' "$got" | sed -n '$p')
 	got=$(printf '%s\\n' "$got" | sed '$d')
 	case $code in 2??) printf '%s\\n' "$got"; return 0 ;; esac
+	case $code in [0-9][0-9][0-9]) ;; *) echo 'GitHub gave no status' >&2; return 1 ;; esac
 	why=$(printf '%s' "$got" | tr '\\n' ' ' | sed -n 's/^[^"]*"message"[[:space:]]*:[[:space:]]*"\\([^"]*\\)".*/\\1/p' | cut -c1-120)
 	echo "returned error: $code\${why:+: $why}" >&2
 	return 1

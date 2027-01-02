@@ -57,3 +57,12 @@ it("a refusal for good says GitHub's reason, and a pause is known by it", async 
 	for (const code of [429, 502])
 		await assert.rejects(signsIn(t, `<html>\n${code}`), (error) => error instanceof Trouble && error.retry);
 });
+
+it("an answer without a number on its last line is no status, and nothing of it is said", async (t) => {
+	await assert.rejects(signsIn(t, '{\n  "id": 7,\n  "token": "made-up"}'), (error) => {
+		assert.ok(error instanceof Error);
+		assert.match(error.message, /GitHub gave no status/);
+		assert.doesNotMatch(error.message, /made-up/);
+		return true;
+	});
+});

@@ -59,6 +59,7 @@ export const SETTINGS: Settings = {
 	merge: "ask",
 	label: "factory",
 	heldLabels: [],
+	epicsWait: false,
 	tries: 2,
 	picturesOnGitHub: true,
 	keepDays: 3,

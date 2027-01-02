@@ -184,12 +184,13 @@ function anOutsiderWroteItAndACardMayCome(about: Case): boolean {
 	return anOutsiderWroteItAndNobodySaidYes(about) && about.freeCards > 0 && !wasAskedToday(about);
 }
 
-/** The open issues that GitHub's own field names; no word of a text counts. */
-export function blockersOf({ thing, settings }: Case): readonly string[] {
+/** What GitHub's own fields name: open issues, and labels that hold it. No word of a text counts. */
+export function blockersOf({ thing, settings: { heldLabels, epicsWait } }: Case): readonly string[] {
 	if (thing === null || isPull(thing)) return [];
-	// A held label holds it like a blocker, and an open sub-issue does too, so an epic waits for its children.
-	const held = (thing.labels ?? []).filter((label) => settings.heldLabels.includes(label));
-	return [...(thing.blockedBy ?? []), ...(thing.subIssues ?? []), ...held];
+	const { blockedBy = [], subIssues = [], labels = [] } = thing;
+	const holding = new Set(heldLabels.map((label) => label.toLowerCase()));
+	const held = labels.filter((label) => holding.has(label.toLowerCase()));
+	return [...new Set([...blockedBy, ...(epicsWait ? subIssues : []), ...held])];
 }
 
 export function nothingBlocksItAndAnOutsiderWroteItAndACardMayCome(about: Case): boolean {

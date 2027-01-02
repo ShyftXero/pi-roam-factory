@@ -84,7 +84,7 @@ type Check = { readonly state: string; readonly at: number };
 
 /**
  * Whether nothing the reviewer said since its review passed speaks against a green check. It may refuse a commit from
- * outside the factory, by its check or by asking for changes: only a review that passed after that outweighs it.
+ * outside the factory, by its check or by asking for changes: only a review that began after that and passed outweighs it.
  */
 async function isItsNewestWordAPass(
 	run: RunProgram,
@@ -96,15 +96,18 @@ async function isItsNewestWordAPass(
 	const all = await askRestPages(run, `repos/${repository}/pulls/${number}/reviews?per_page=100`);
 	const own = all
 		.filter((each) => isOf(reviewer, each.at("user").maybe?.at("login").text ?? ""))
-		.map((each) => ({
-			mark: each.textIfThere("commit_id") === head ? reviewIn(each.at("body").text) : null,
-			isRefusal: each.textIfThere("state") === "CHANGES_REQUESTED",
-			at: Date.parse(each.textIfThere("submitted_at") ?? ""),
-		}));
+		.map((each) => {
+			const mark = each.textIfThere("commit_id") === head ? reviewIn(each.at("body").text) : null;
+			const at = Date.parse(each.textIfThere("submitted_at") ?? "");
+			const begun = Date.parse(mark?.begun ?? "");
+			// A refusal from while it was still reading is none it knew of.
+			const read = Number.isNaN(begun) ? at : Math.min(begun, at);
+			return { mark, isRefusal: each.textIfThere("state") === "CHANGES_REQUESTED", at, read };
+		});
 	const newest = own.findLast(({ mark }) => mark !== null);
 	if (newest?.mark?.verdict === "changes") return false;
 	const refusals = [...own.filter(({ isRefusal }) => isRefusal), ...(check === null ? [] : [check])];
-	return refusals.every(({ at }) => newest !== undefined && newest.at > at);
+	return refusals.every(({ at }) => newest !== undefined && newest.read > at);
 }
 
 /** Has the commit carry the reviewer's own check, where an app reviews. What the app itself refused later stands. */

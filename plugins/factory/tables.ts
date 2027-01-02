@@ -92,10 +92,13 @@ export const FactoriesWithLookBack = evolveTable(FactoriesByRoom, (t) =>
 	t.add("gaveLookBack", bool({ default: false })),
 );
 
-/** Version 8: the labels that hold an issue back; an old row without any falls back to the shipped default. */
-export const Factories = evolveTable(FactoriesWithLookBack, (t) =>
+/** Version 8: the labels that hold an issue back; left out: the shipped ones (`shipped.ts`). */
+export const FactoriesWithHeldLabels = evolveTable(FactoriesWithLookBack, (t) =>
 	t.add("heldLabels", opt(json(Texts, { version: 1 }))),
 );
+
+/** Version 9: whether an issue waits for its open sub-issues; every one did before there was a switch. */
+export const Factories = evolveTable(FactoriesWithHeldLabels, (t) => t.add("epicsWait", bool({ default: true })));
 
 /** A factory's row. */
 export type FactoryLine = RowOf<ColumnsOf<typeof Factories>>;

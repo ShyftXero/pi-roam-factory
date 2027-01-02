@@ -392,13 +392,13 @@ describe("the reviewer's check", () => {
 		}
 	});
 
-	it("turns green by a review that passed after the refusal, and by none that the factory only repeats", async (t) => {
+	it("turns green by a review that began after the refusal and passed, and by none that the factory only repeats", async (t) => {
 		const about = shopOf(t, [REVIEWER]);
 		const { shop } = about;
 		await shop.tick("review");
 		shop.reviews.set(12, []);
-		refuses(shop, 1);
-		wantsChanges(shop, 2);
+		refuses(shop, -2);
+		wantsChanges(shop, -1);
 		await shop.finish("review", 12, PASS);
 		assert.deepEqual(marks(about).at(-1), [own.login, "success"]);
 
@@ -409,6 +409,16 @@ describe("the reviewer's check", () => {
 		shop.items = shop.items.map((item) => ({ ...item, state: "found" as const, sent: HEAD_1 }));
 		await shop.tick("review");
 		assert.deepEqual([shop.item(12).state, marks(about).at(-1)], ["ready", [own.login, "failure"]]);
+	});
+
+	it("stays red where its app refused the commit while the review that passed was still running", async (t) => {
+		const about = shopOf(t, [REVIEWER]);
+		const { shop } = about;
+		await shop.tick("review");
+		refuses(shop, 1);
+		shop.clockSays = at(shop, 5);
+		await shop.finish("review", 12, PASS);
+		assert.deepEqual(marks(about).at(-1), [own.login, "failure"]);
 	});
 
 	it("isn't set by the shipping look where the app's newest review found something", async (t) => {

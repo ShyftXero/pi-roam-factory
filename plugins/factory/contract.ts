@@ -34,6 +34,7 @@ import { LocationInput, ModelChoice } from "@earendil-works/pi-roam/v1/harness";
 import { LocationOrNull, ModelChoiceOrNull } from "@earendil-works/pi-roam/v1/sessions";
 import { accountMethods, accountState } from "./accounts.ts";
 import { STATES, WORK_KINDS } from "./engine/shapes.ts";
+import { HOLDS, HOLDS_CHANGE } from "./held-labels.ts";
 import { issueAppMethods, issueAppState } from "./issue-apps.ts";
 import { limitMethods, limitState } from "./limits.ts";
 import { messages } from "./messages.ts";
@@ -76,8 +77,6 @@ export const Tries = int({ min: 1, max: 5 });
 export const Label = str({ min: 1, max: 50 });
 export const KeepDays = int({ min: 0, max: 365 });
 export const PrivateWords = arr(str({ min: 1, max: 100 }), { max: 200 });
-/** Labels that hold an issue back: while it carries one, the factory does not begin it. */
-export const HeldLabels = arr(Label, { max: 50 });
 /** What an agent is told. */
 export const Instruction = str({ min: 1, max: 20_000 });
 
@@ -92,8 +91,7 @@ export const Settings = obj({
 	merge: MergeRule,
 	/** The label of the issues the factory builds. */
 	label: Label,
-	/** Labels that hold an issue back, such as `status:blocked`: while it carries one, no agent begins it. */
-	heldLabels: HeldLabels,
+	...HOLDS,
 	/** How many days the sessions of finished work are kept before they are deleted for good; 0: not at all. */
 	keepDays: KeepDays,
 	/** Words kept out of what is pushed and posted in a public repository, such as the names of clients. */
@@ -112,7 +110,7 @@ export const SettingsChange = obj({
 	tries: opt(Tries),
 	merge: opt(MergeRule),
 	label: opt(Label),
-	heldLabels: opt(HeldLabels),
+	...HOLDS_CHANGE,
 	keepDays: opt(KeepDays),
 	privateWords: opt(PrivateWords),
 	chatsHandOver: opt(bool()),
@@ -349,7 +347,7 @@ export type FactorySummary = Static<typeof FactorySummary.schema>;
 
 /** The factory: its repositories, the loops that work on them, its tickets and its board. A new one has every loop off. */
 export const FactoryKind = factoryPlugin.thing("factory", {
-	version: 23,
+	version: 24,
 	make: { atLeast: editor, for: "people" },
 	input: NewFactory,
 	summary: FactorySummary,

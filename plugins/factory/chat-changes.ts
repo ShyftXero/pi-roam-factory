@@ -3,6 +3,7 @@
 import { arr, bool, lit, nul, obj, opt, type Static, union } from "@earendil-works/pi-roam/v1";
 import { ModelChoice } from "@earendil-works/pi-roam/v1/harness";
 import { Instruction, KeepDays, Label, LoopId, PrivateWords, RepositoryName, Tries } from "./contract.ts";
+import { HOLDS_CHANGE } from "./held-labels.ts";
 import { LIMITS_CHANGE } from "./limits.ts";
 import { StepChange } from "./steps.ts";
 
@@ -15,6 +16,8 @@ export const CHANGED_BY_CHAT = {
 	tries: opt(Tries),
 	limits: opt(obj(LIMITS_CHANGE)),
 	label: opt(Label),
+	held_labels: HOLDS_CHANGE.heldLabels,
+	epics_wait: HOLDS_CHANGE.epicsWait,
 	keep_days: opt(KeepDays),
 	add_private_words: opt(PrivateWords),
 	chats_hand_over: opt(lit(true)),

@@ -21,11 +21,15 @@ The factory's model, your repositories, the folder, sets of skills, private word
 | Work in flight | no limit | the most issues and tickets that are begun and not merged or closed yet; at that number nothing new begins, while reviews and repairs go on |
 | Accounts on GitHub | the machine's sign-in | in whose name the factory builds, reviews, approves, and does all else there, one or more for each, in order: an app by its name, number and key file, or a user signed in to gh. A reviewing app also sets the check `review/<its name>`. Without an account for approving, nobody approves; with some, the first that didn't open the pull request approves what passed its review, right before the merge and only where the repository demands it. If you dismiss such an approval, the factory gives that commit no other one; that holds for this commit only, so a newer one is approved again once it passed. What an account approved stays when you take the account off this list, also for commits that come later: dismiss it on GitHub |
 | Label | `factory` | which issues are built, and which pull requests of yours are repaired and merged |
+| Labels that hold an issue back | `status:blocked` | while an issue carries one of them, in capitals or not, no agent begins it, and the Board says which one; it begins by itself once the label is gone. An empty list holds nothing |
+| Epics wait for their sub-issues | on | an issue with open sub-issues begins once they are all closed. Factory builds only those sub-issues that [have its label, too](work.md#an-issue) |
 | Apps whose issues count | none | GitHub Apps, such as a bot of your own, whose issues are built without a card first, as if you had written them; their comments and pull requests stay a stranger's |
 | Pictures on GitHub | on | whether what a review saw stands on the pull request, for each private repository; in a public one it never does |
 | Chats here hand their work to Factory | on | chats in the factory's project write tickets instead of changing code |
 | Private words | none | such as the names of clients: Factory keeps them out of what it pushes and posts in a public repository |
 | Delete sessions after | 3 days | a session leaves the list of chats once its agent is done, and is deleted this long after its piece of work is done |
+
+**In a factory from before these two were there** both are on as well, unless you had saved a list of labels: that stays.
 
 ### What always asks
 
@@ -170,10 +174,6 @@ So this file, read in, gives every review an hour at most, and changes nothing e
 ```json
 { "format": "souliane.factory", "version": 1, "steps": { "review": { "minutes": 60 } } }
 ```
-
-`settings.heldLabels` is a list of labels that hold an issue back, such as `status:blocked`: while an issue carries one,
-no agent begins it (see [what you give it](work.md#an-issue)). A new factory holds `status:blocked`; set it to `[]` to
-hold nothing.
 
 A file from an earlier version may name sets of skills and the skills of a step. They are left out, and it says so.
 

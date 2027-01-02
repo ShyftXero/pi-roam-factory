@@ -31,6 +31,7 @@ export const SETTINGS: Settings = {
 	merge: "ask",
 	label: "factory",
 	heldLabels: [],
+	epicsWait: false,
 	keepDays: 3,
 	privateWords: [],
 	chatsHandOver: true,

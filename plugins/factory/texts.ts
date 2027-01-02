@@ -270,6 +270,16 @@ export const pageTexts = {
 	accountsHelp:
 		"An app: its name, its number and the path of its key on the factory's machine, such as my-app 12345 ~/keys/my-app.pem. A user who is signed in to gh there: the name alone. Each is tried before it is saved.",
 	accountsInvalid: "Write an app's name, number and key path, or a user's name alone. At most 10.",
+	heldLabels: "Labels that hold an issue back",
+	heldLabelsLine:
+		"While an issue carries one of these, no agent begins it. It begins by itself once the label is gone.",
+	heldLabelsNone: "None",
+	heldLabelsField: "One label on each line, such as status:blocked",
+	heldLabelsHint: "Capitals make no difference. Empty: no label holds an issue back.",
+	heldLabelsInvalid: "Write labels of at most 50 characters. At most 50 of them.",
+	epicsWait: "Epics wait for their sub-issues",
+	epicsWaitLine:
+		"An issue with open sub-issues begins once they are all closed. Factory builds only those sub-issues that have its label, too.",
 	issueApps: "Apps whose issues count",
 	issueAppsLine: "Issues these GitHub Apps write are built without asking you first, as if you had written them.",
 	issueAppsNone: "None",

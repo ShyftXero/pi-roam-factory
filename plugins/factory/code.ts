@@ -6,7 +6,6 @@ import { arr, bool, equal, lit, nul, obj, opt, type Static, str, union } from "@
 import { ModelChoiceOrNull } from "@earendil-works/pi-roam/v1/sessions";
 import { type Loop as OwnLoop, LoopName as OwnLoopName, WEEKDAYS, When } from "../loops/contract.ts";
 import {
-	HeldLabels,
 	KeepDays,
 	Label,
 	LOOPS,
@@ -17,6 +16,7 @@ import {
 	type Settings,
 	Tries,
 } from "./contract.ts";
+import { HOLDS_CHANGE } from "./held-labels.ts";
 import { INSTRUCTIONS } from "./instructions.generated.ts";
 import { SHIPPED } from "./shipped.ts";
 import { STEP_FIELDS, type StepName, type StepSettings } from "./steps.ts";
@@ -53,7 +53,7 @@ const SettingsCode = obj({
 	tries: opt(Tries),
 	merge: opt(MergeRule),
 	label: opt(Label),
-	heldLabels: opt(HeldLabels),
+	...HOLDS_CHANGE,
 	keepDays: opt(KeepDays),
 	chatsHandOver: opt(bool()),
 });
